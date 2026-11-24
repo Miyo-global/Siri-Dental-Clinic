@@ -2,3 +2,5 @@ review/
 *.zip
 .omc/
 .claude/
+.vercel
+.env*
