@@ -27,7 +27,7 @@ function makeAuth() {
     trustedOrigins: trustedOrigins(),
     database: drizzleAdapter(db(), {
       provider: "pg",
-      schema: { user: schema.user, session: schema.session, account: schema.account, verification: schema.verification, twoFactor: schema.twoFactor },
+      schema: { user: schema.user, session: schema.session, account: schema.account, verification: schema.verification, twoFactor: schema.twoFactor, rateLimit: schema.authRateLimit },
     }),
     emailAndPassword: { enabled: true, minPasswordLength: 12, autoSignIn: false },
     session: { expiresIn: 60 * 60 * 12, updateAge: 60 * 60, cookieCache: { enabled: false } },

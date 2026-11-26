@@ -1,5 +1,5 @@
 import {
-  pgTable, text, integer, boolean, timestamp, jsonb, primaryKey, uniqueIndex, index, pgEnum, serial,
+  bigint, pgTable, text, integer, boolean, timestamp, jsonb, primaryKey, uniqueIndex, index, pgEnum, serial,
 } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("role", ["writer", "reviewer", "editor", "admin"]);
@@ -233,6 +233,13 @@ export const notifySignups = pgTable("notify_signups", {
   consent: boolean("consent").notNull(),
   source: text("source").default("coming_soon"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const authRateLimit = pgTable("auth_rate_limit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
 
 export const rateLimits = pgTable("rate_limits", {
