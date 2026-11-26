@@ -1,0 +1,52 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useTransition, type ReactNode } from "react";
+import { toast } from "./toast";
+
+type R = { ok: true } | { ok: false; error: string };
+
+export function ActionForm({
+  action, children, confirm, success = "Saved.", className, redirectTo, reset = false, label,
+}: {
+  action: (fd: FormData) => Promise<R>;
+  children: ReactNode;
+  confirm?: string;
+  success?: string;
+  className?: string;
+  redirectTo?: string;
+  reset?: boolean;
+  label?: string;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <form
+      className={className}
+      aria-label={label}
+      aria-busy={pending}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (confirm && !window.confirm(confirm)) return;
+        const form = e.currentTarget;
+        const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+        const fd = new FormData(form, submitter);
+        start(async () => {
+          try {
+            const r = await action(fd);
+            if (r.ok) {
+              toast(success, "success");
+              if (reset) form.reset();
+              if (redirectTo) router.push(redirectTo);
+              else router.refresh();
+            } else toast(r.error, "error");
+          } catch {
+            toast(navigator.onLine ? "Something went wrong. Please try again." : "You are offline. Try again when you are back online.", "error");
+          }
+        });
+      }}
+    >
+      <fieldset disabled={pending} className="bare">{children}</fieldset>
+    </form>
+  );
+}

@@ -1,0 +1,13 @@
+review
+site/index.html
+test-results
+playwright-report
+.wrangler
+.omc
+*.zip
+hi
+.next
+node_modules
+.env*
+.claude
+tests/e2e/.state.json

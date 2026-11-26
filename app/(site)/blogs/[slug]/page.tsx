@@ -1,0 +1,154 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { BlogShell } from "@/components/BlogShell";
+import { JsonLd } from "@/components/JsonLd";
+import { Cover } from "@/components/Cover";
+import { PostCard } from "@/components/PostCard";
+import { getPublishedPost, relatedPosts } from "@/lib/content";
+import { db, schema } from "@/lib/db";
+import { and, eq, lte, sql } from "drizzle-orm";
+import { breadcrumbJsonLd, buildMetadata, personJsonLd } from "@/lib/seo";
+import { withHeadingIds } from "@/lib/text";
+import { absUrl, BUSINESS } from "@/lib/site";
+
+export const revalidate = 3600;
+
+export async function generateStaticParams() {
+  if (!process.env.DATABASE_URL) return [];
+  const rows = await db().select({ slug: schema.posts.slug }).from(schema.posts)
+    .where(and(eq(schema.posts.status, "published"), lte(schema.posts.publishedAt, sql`now()`)));
+  return rows.map((r) => ({ slug: r.slug }));
+}
+
+const iso = (d: Date | null | undefined) => (d ? d.toISOString() : undefined);
+const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "");
+const nice = (d: Date | null | undefined) => (d ? d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }) : "");
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const p = await getPublishedPost((await params).slug);
+  if (!p) return { title: "Post not found | Siri Dental", robots: { index: false } };
+  return buildMetadata({
+    title: p.seoTitle || p.title,
+    absoluteTitle: !!p.seoTitle,
+    description: p.metaDescription || p.deck || p.excerpt || "",
+    path: `/blogs/${p.slug}`,
+    canonical: p.canonical,
+    image: p.ogImage || p.coverImage,
+    imageAlt: p.coverAlt,
+    type: "article",
+    robots: p.robots,
+    article: {
+      publishedTime: iso(p.publishedAt), modifiedTime: iso(p.updatedAt), section: p.category?.name,
+      tags: p.tags.map((t) => t.name), authors: p.author ? [absUrl(`/blogs/author/${p.author.slug}`)] : undefined,
+    },
+  });
+}
+
+export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
+  const p = await getPublishedPost((await params).slug);
+  if (!p) notFound();
+  const { html, headings } = withHeadingIds(p.bodyHtml);
+  const related = await relatedPosts(p.id, p.categoryId);
+  const url = absUrl(`/blogs/${p.slug}`);
+  const faq = (p.faq || []).filter((f) => f.q && f.a);
+  const sources = (p.sources || []).filter((s) => s.url);
+  const author = p.author ? personJsonLd(p.author) : { "@type": "Organization", name: "Siri Dental", url: absUrl("/") };
+  const reviewer = p.reviewer ? personJsonLd(p.reviewer) : undefined;
+  const image = p.ogImage || p.coverImage || absUrl("/og-default.jpg");
+  const article = {
+    "@context": "https://schema.org",
+    "@type": p.schemaType === "MedicalWebPage" ? ["MedicalWebPage", "BlogPosting"] : ["BlogPosting", "Article"],
+    "@id": `${url}#article`,
+    headline: p.title, description: p.metaDescription || p.deck, image,
+    datePublished: iso(p.publishedAt), dateModified: iso(p.updatedAt),
+    author, ...(reviewer ? { reviewedBy: reviewer, lastReviewed: day(p.reviewedAt || p.updatedAt) } : {}),
+    publisher: { "@id": absUrl("/#organization"), "@type": "Organization", name: "Siri Dental", logo: { "@type": "ImageObject", url: absUrl("/logo.png") } },
+    mainEntityOfPage: url, inLanguage: "en-IN", articleSection: p.category?.name, keywords: p.tags.map((t) => t.name).join(", ") || undefined,
+    wordCount: p.wordCount, ...(sources.length ? { citation: sources.map((s) => s.url) } : {}),
+  };
+  const crumbs = [{ name: "Home", path: "/" }, { name: "Blog", path: "/blogs" }, ...(p.category ? [{ name: p.category.name, path: `/blogs/category/${p.category.slug}` }] : []), { name: p.title, path: `/blogs/${p.slug}` }];
+  const ld: unknown[] = [article, breadcrumbJsonLd(crumbs)];
+  if (faq.length) ld.push({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) });
+  const share = encodeURIComponent(url);
+  const toc = headings.length > 1 ? (
+    <ol>{headings.map((h) => <li key={h.id} className={`l${h.level}`}><a href={`#${h.id}`}>{h.text}</a></li>)}</ol>
+  ) : null;
+
+  return (
+    <BlogShell progress bodyClass="has-mbar">
+      <JsonLd data={ld} />
+      <article>
+        <header className="post-head">
+          <nav aria-label="Breadcrumb" className="crumbs mono">
+            <ol>{crumbs.slice(0, -1).map((c) => <li key={c.path}><a href={c.path}>{c.name}</a></li>)}<li aria-current="page" className="sr">{p.title}</li></ol>
+          </nav>
+          <p className="eyebrow" style={{ marginTop: 22 }}>{p.eyebrow || p.category?.name || "Blog"}</p>
+          <h1>{p.title}</h1>
+          {p.deck ? <p className="dek">{p.deck}</p> : null}
+          <div className="byline mono">
+            {p.author ? <span>By <a href={`/blogs/author/${p.author.slug}`}>{p.author.name}{p.author.credentials ? `, ${p.author.credentials}` : ""}</a></span> : <span>Siri Dental team</span>}
+            {p.reviewer ? <span>Medically reviewed by <a href={`/blogs/author/${p.reviewer.slug}`}>{p.reviewer.name}{p.reviewer.credentials ? `, ${p.reviewer.credentials}` : ""}</a></span> : null}
+            <span>Published <time dateTime={day(p.publishedAt)}>{nice(p.publishedAt)}</time></span>
+            {day(p.updatedAt) !== day(p.publishedAt) ? <span>Updated <time dateTime={day(p.updatedAt)}>{nice(p.updatedAt)}</time></span> : null}
+            <span>{p.readTime} min read</span>
+          </div>
+        </header>
+        <figure className="hero-cover">
+          <Cover image={p.coverImage} alt={p.coverAlt} glyph={p.coverGlyph} categorySlug={p.category?.slug} priority sizes="(max-width: 1180px) 100vw, 1180px" />
+          {p.coverImage && p.coverAlt ? <figcaption className="sr">{p.coverAlt}</figcaption> : null}
+        </figure>
+        {toc ? <nav className="toc-mobile" aria-label="On this page (mobile)"><details><summary>On this page</summary>{toc}</details></nav> : null}
+        <div className="post-layout">
+          {toc ? <aside className="toc" aria-label="On this page"><p className="mono">On this page</p>{toc}</aside> : null}
+          <div className="article">
+            <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
+            <aside className="cta-inline" aria-label="Book a visit">
+              <p>Want a dentist to look at your own teeth?</p>
+              <a className="btn btn-primary" href={BUSINESS.whatsapp} rel="noopener noreferrer">Book a calm check-up</a>
+            </aside>
+            {faq.length ? (
+              <section className="faq" aria-labelledby="faq-h">
+                <h2 id="faq-h">Common questions</h2>
+                {faq.map((f, i) => <details key={i}><summary>{f.q}</summary><p>{f.a}</p></details>)}
+              </section>
+            ) : null}
+            <p className="disclaim">This article is general information, not a diagnosis or a promise of any result. Every mouth is different, so the best next step is a check-up where a dentist can see what is going on. <a href="/medical-disclaimer">Read our medical disclaimer</a>.</p>
+            {sources.length ? (
+              <section className="sources" aria-labelledby="src-h">
+                <h2 id="src-h">Sources</h2>
+                <ol>{sources.map((s) => <li key={s.url}><a href={s.url} rel="noopener noreferrer" target="_blank">{s.title || s.url}</a></li>)}</ol>
+              </section>
+            ) : null}
+            {p.author ? (
+              <section className="author-box" aria-labelledby="ab-h">
+                <div className="av" aria-hidden="true">{p.author.name.replace(/^Dr\.?\s*/, "").slice(0, 1)}</div>
+                <div>
+                  <p className="eyebrow">{p.author.isSample ? "About the author (sample profile)" : "About the author"}</p>
+                  <h2 id="ab-h"><a href={`/blogs/author/${p.author.slug}`} style={{ textDecoration: "none" }}>{p.author.name}{p.author.credentials ? `, ${p.author.credentials}` : ""}</a></h2>
+                  {p.author.bio ? <p>{p.author.bio}</p> : null}
+                </div>
+              </section>
+            ) : null}
+            {p.tags.length ? <p className="mono" style={{ marginTop: "2em" }}>Topics: {p.tags.map((t, i) => <span key={t.slug}>{i ? ", " : ""}<a href={`/blogs/tag/${t.slug}`}>{t.name}</a></span>)}</p> : null}
+            <div className="share" aria-label="Share this article" role="group">
+              <span className="mono">Share</span>
+              <a href={`https://wa.me/?text=${encodeURIComponent(p.title + " ")}${share}`} rel="noopener noreferrer" target="_blank">WhatsApp</a>
+              <a href={`https://www.facebook.com/sharer/sharer.php?u=${share}`} rel="noopener noreferrer" target="_blank">Facebook</a>
+              <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${share}`} rel="noopener noreferrer" target="_blank">LinkedIn</a>
+              <a href={`mailto:?subject=${encodeURIComponent(p.title)}&body=${share}`}>Email</a>
+            </div>
+          </div>
+        </div>
+      </article>
+      {related.length ? (
+        <section className="related" aria-labelledby="rel-h">
+          <div className="wrap"><h2 id="rel-h">Keep reading</h2><div className="grid">{related.map((r) => <PostCard key={r.id} post={r} />)}</div></div>
+        </section>
+      ) : null}
+      <div className="mbar" role="group" aria-label="Quick actions">
+        <a className="btn btn-primary" href={BUSINESS.whatsapp} rel="noopener noreferrer">Book a visit</a>
+        <a className="btn btn-ghost" href={BUSINESS.whatsapp} rel="noopener noreferrer">WhatsApp</a>
+      </div>
+    </BlogShell>
+  );
+}
