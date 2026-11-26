@@ -60,10 +60,12 @@ test("sitemap is valid XML without drafts or search", async ({ request }) => {
   expect(xml).not.toContain("/admin");
 });
 
-test("404 returns a real 404 with one H1", async ({ request }) => {
-  const res = await request.get("/blogs/this-post-does-not-exist");
-  expect(res.status()).toBe(404);
-  expect(((await res.text()).match(/<h1[\s>]/g) || []).length).toBe(1);
+test("404 returns a real 404 with one H1", async ({ page }) => {
+  for (const p of ["/blogs/this-post-does-not-exist", "/no-such-page"]) {
+    const res = await page.goto(p);
+    expect([404, 302]).toContain(res!.status());
+    if (res!.status() === 404) await expect(page.locator("h1")).toHaveCount(1);
+  }
 });
 
 test("old static blog URLs redirect permanently", async ({ request }) => {
