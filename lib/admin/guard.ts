@@ -1,0 +1,47 @@
+import { cookies } from "next/headers";
+import { redirect, unstable_rethrow } from "next/navigation";
+import { z } from "zod";
+import { getStaff, type StaffSession } from "../auth";
+import { assertCan, PermissionError, type Action } from "../permissions";
+
+export const ap = (path = "") => `/admin${path}`;
+
+export async function requireStaff(): Promise<StaffSession> {
+  const s = await getStaff();
+  if (s) return s;
+  const jar = await cookies();
+  const hadSession = jar.getAll().some((c) => c.name.endsWith("better-auth.session_token"));
+  redirect(hadSession ? "/admin/login?expired=1" : "/admin/login");
+}
+
+export class UserError extends Error {}
+
+export type Result<T extends object = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+function pgCode(e: unknown): string | undefined {
+  const any = e as { code?: string; cause?: { code?: string } };
+  return any?.code ?? any?.cause?.code;
+}
+
+export async function act<T extends object = object>(
+  perm: Action | null,
+  fn: (s: StaffSession) => Promise<T | void>,
+): Promise<Result<T>> {
+  try {
+    const s = await getStaff();
+    if (!s) return { ok: false, error: "Your session has ended. Please sign in again." };
+    if (perm) assertCan(s.role, perm);
+    const r = await fn(s);
+    return { ok: true, ...(r || {}) } as Result<T>;
+  } catch (e) {
+    unstable_rethrow(e);
+    if (e instanceof PermissionError) return { ok: false, error: "You do not have permission to do that." };
+    if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message || "Please check the form." };
+    if (e instanceof UserError) return { ok: false, error: e.message };
+    if (pgCode(e) === "23505") return { ok: false, error: "That slug or name is already in use." };
+    console.error("[admin action]", e);
+    return { ok: false, error: "Something went wrong. Please try again." };
+  }
+}
+
+export const formObj = (fd: FormData) => Object.fromEntries(fd.entries());
