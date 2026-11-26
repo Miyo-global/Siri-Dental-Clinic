@@ -1,0 +1,17 @@
+"use client";
+import { useSyncExternalStore, useState } from "react";
+
+const subscribe = () => () => {};
+const read = () => !localStorage.getItem("sd-cookie-ok");
+
+export function CookieNotice() {
+  const needed = useSyncExternalStore(subscribe, read, () => false);
+  const [dismissed, setDismissed] = useState(false);
+  if (!needed || dismissed) return null;
+  return (
+    <div className="cookie" role="region" aria-label="Cookie notice">
+      <span>We only use essential cookies. No tracking, no ads. <a href="/privacy">Privacy</a></span>
+      <button className="btn btn-ghost" type="button" onClick={() => { localStorage.setItem("sd-cookie-ok", "1"); setDismissed(true); }}>Got it</button>
+    </div>
+  );
+}
