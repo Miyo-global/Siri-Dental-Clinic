@@ -1,6 +1,6 @@
 .adm {
   --canvas: #EEF4F2; --panel: #F8FBFA; --deep: #0E3B3A; --deep-2: #14504E;
-  --accent: #C8506A; --accent-h: #B23F59; --mint: #9ED6C8;
+  --accent: #C04A64; --accent-h: #A93A54; --mint: #9ED6C8;
   --t1: #0F2423; --t2: #46625F; --line: rgba(127, 169, 162, .4); --line-s: #7FA9A2;
   --ok: #2F7D5B; --warn: #B7791F; --err: #B42318; --info: #2B6C8F;
   --fd: var(--font-display), Georgia, serif; --fb: var(--font-body), system-ui, sans-serif; --fm: var(--font-mono), ui-monospace, monospace;

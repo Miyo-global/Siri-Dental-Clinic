@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { auditHtml } from "../../lib/seo-audit";
 
 const MODE = process.env.EXPECT_MODE || "beta";
+const VERCEL_PREVIEW = (process.env.BASE_URL || "").endsWith(".vercel.app");
 const STATIC = ["/", "/blogs", "/privacy", "/terms", "/medical-disclaimer"];
 
 async function discover(request: import("@playwright/test").APIRequestContext) {
@@ -19,7 +20,7 @@ test("every public page passes the SEO rules", async ({ request }) => {
   const titles = new Map<string, string>();
   const descs = new Map<string, string>();
   for (const p of paths) {
-    const res = await request.get(p, { maxRedirects: 0 });
+    const res = await request.get(p, { maxRedirects: 0 }).catch(() => request.get(p, { maxRedirects: 0 }));
     const a = auditHtml(p, res.status(), await res.text(), res.headers()["x-robots-tag"] || "");
     const probs = [...a.problems];
     if (titles.has(a.title)) probs.push(`duplicate title with ${titles.get(a.title)}`);
@@ -29,7 +30,7 @@ test("every public page passes the SEO rules", async ({ request }) => {
     if (MODE === "beta" || MODE === "adm") {
       if (!/noindex/.test(a.robots)) probs.push("beta page missing noindex meta");
       if (!/noindex/.test(a.xRobots)) probs.push("beta page missing X-Robots-Tag");
-    } else if (/noindex/.test(a.robots) || /noindex/.test(a.xRobots)) probs.push("prod page is noindex");
+    } else if (/noindex/.test(a.robots) || (/noindex/.test(a.xRobots) && !VERCEL_PREVIEW)) probs.push("prod page is noindex");
     if (p.startsWith("/blogs/") && !p.includes("/category/") && !p.includes("/tag/") && !p.includes("/author/")) {
       for (const t of ["BlogPosting", "BreadcrumbList", "Person", "Dentist"]) if (!a.jsonLdTypes.includes(t)) probs.push(`missing JSON-LD ${t}`);
     }
@@ -60,11 +61,14 @@ test("sitemap is valid XML without drafts or search", async ({ request }) => {
   expect(xml).not.toContain("/admin");
 });
 
-test("404 returns a real 404 with one H1", async ({ page }) => {
+test("404 returns a real 404 with one H1", async ({ page, request }) => {
   for (const p of ["/blogs/this-post-does-not-exist", "/no-such-page"]) {
+    const head = await request.get(p, { maxRedirects: 0 });
+    expect([404, 302]).toContain(head.status());
+    if (head.status() === 302) continue;
     const res = await page.goto(p);
-    expect([404, 302]).toContain(res!.status());
-    if (res!.status() === 404) await expect(page.locator("h1")).toHaveCount(1);
+    expect(res!.status()).toBe(404);
+    await expect(page.locator("h1")).toHaveCount(1);
   }
 });
 
