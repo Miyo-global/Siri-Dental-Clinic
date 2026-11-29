@@ -124,4 +124,13 @@ export function personJsonLd(a: PersonLd) {
   };
 }
 
+/** The shared team profile ("Siri Dental team", "Admin") writes as the clinic, not as a person. */
+export const isOrgAuthor = (name: string) => /^(siri(\s+dental)?\s+)?(admin|administrator|team|editorial)$/i.test(name.trim());
+
+/** Name to print for an author: the team label for the shared profile, the person otherwise. */
+export const authorName = (name: string) => (isOrgAuthor(name) ? "Siri Dental team" : name);
+
+/** JSON-LD for an author or reviewer: the shared profile points at the clinic's Organization node. */
+export const authorJsonLd = (a: PersonLd) => (isOrgAuthor(a.name) ? { "@id": ORG_ID } : personJsonLd(a));
+
 export const ld = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");

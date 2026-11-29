@@ -7,7 +7,7 @@ import { PostCard } from "@/components/PostCard";
 import { getPublishedPost, relatedPosts } from "@/lib/content";
 import { db, schema } from "@/lib/db";
 import { and, eq, lte, sql } from "drizzle-orm";
-import { breadcrumbJsonLd, buildMetadata, personJsonLd } from "@/lib/seo";
+import { authorJsonLd, authorName, breadcrumbJsonLd, buildMetadata, isOrgAuthor } from "@/lib/seo";
 import { withHeadingIds } from "@/lib/text";
 import { absUrl, BUSINESS } from "@/lib/site";
 
@@ -52,8 +52,12 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const url = absUrl(`/blogs/${p.slug}`);
   const faq = (p.faq || []).filter((f) => f.q && f.a);
   const sources = (p.sources || []).filter((s) => s.url);
-  const author = p.author ? personJsonLd(p.author) : { "@type": "Organization", name: "Siri Dental", url: absUrl("/") };
-  const reviewer = p.reviewer ? personJsonLd(p.reviewer) : undefined;
+  const author = p.author ? authorJsonLd(p.author) : { "@id": absUrl("/#organization") };
+  const reviewer = p.reviewer ? authorJsonLd(p.reviewer) : undefined;
+  // A person gets a byline with credentials and an "About the author" box; the shared team profile prints as the clinic.
+  const person = p.author && !isOrgAuthor(p.author.name) ? p.author : null;
+  const who = (a: { name: string; slug: string; credentials: string | null }) =>
+    <a href={`/blogs/author/${a.slug}`}>{authorName(a.name)}{!isOrgAuthor(a.name) && a.credentials ? `, ${a.credentials}` : ""}</a>;
   const image = p.ogImage || p.coverImage || absUrl("/og-default.jpg");
   const article = {
     "@context": "https://schema.org",
@@ -86,8 +90,8 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
           <h1>{p.title}</h1>
           {p.deck ? <p className="dek">{p.deck}</p> : null}
           <div className="byline mono">
-            {p.author ? <span>By <a href={`/blogs/author/${p.author.slug}`}>{p.author.name}{p.author.credentials ? `, ${p.author.credentials}` : ""}</a></span> : <span>Siri Dental team</span>}
-            {p.reviewer ? <span>Medically reviewed by <a href={`/blogs/author/${p.reviewer.slug}`}>{p.reviewer.name}{p.reviewer.credentials ? `, ${p.reviewer.credentials}` : ""}</a></span> : null}
+            {p.author ? <span>By {who(p.author)}</span> : <span>Siri Dental team</span>}
+            {p.reviewer ? <span>{isOrgAuthor(p.reviewer.name) ? "Reviewed by " : "Medically reviewed by "}{who(p.reviewer)}</span> : null}
             <span>Published <time dateTime={day(p.publishedAt)}>{nice(p.publishedAt)}</time></span>
             {day(p.updatedAt) !== day(p.publishedAt) ? <span>Updated <time dateTime={day(p.updatedAt)}>{nice(p.updatedAt)}</time></span> : null}
             <span>{p.readTime} min read</span>
@@ -119,13 +123,13 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
                 <ol>{sources.map((s) => <li key={s.url}><a href={s.url} rel="noopener noreferrer" target="_blank">{s.title || s.url}</a></li>)}</ol>
               </section>
             ) : null}
-            {p.author ? (
+            {person ? (
               <section className="author-box" aria-labelledby="ab-h">
-                <div className="av" aria-hidden="true">{p.author.name.replace(/^Dr\.?\s*/, "").slice(0, 1)}</div>
+                <div className="av" aria-hidden="true">{person.name.replace(/^Dr\.?\s*/, "").slice(0, 1)}</div>
                 <div>
-                  <p className="eyebrow">{p.author.isSample ? "About the author (sample profile)" : "About the author"}</p>
-                  <h2 id="ab-h"><a href={`/blogs/author/${p.author.slug}`} style={{ textDecoration: "none" }}>{p.author.name}{p.author.credentials ? `, ${p.author.credentials}` : ""}</a></h2>
-                  {p.author.bio ? <p>{p.author.bio}</p> : null}
+                  <p className="eyebrow">{person.isSample ? "About the author (sample profile)" : "About the author"}</p>
+                  <h2 id="ab-h"><a href={`/blogs/author/${person.slug}`} style={{ textDecoration: "none" }}>{person.name}{person.credentials ? `, ${person.credentials}` : ""}</a></h2>
+                  {person.bio ? <p>{person.bio}</p> : null}
                 </div>
               </section>
             ) : null}

@@ -41,6 +41,8 @@ const AUTHORS = [
     bio: "Sample profile. Dr. Vivek Pillai is a fictional prosthodontist used to preview the blog. He plans implants and crowns with clear costs up front." },
 ];
 
+const TEAM = { name: "Siri Dental team", slug: "siri-dental-team", bio: "Articles written and reviewed by the dentists at Siri Dental in Hyderabad." };
+
 type Seed = { file: string; cat: string; author: string; reviewer: string; kw: string; tags: string[]; seoTitle: string; meta: string; sources: { title: string; url: string }[]; faq: { q: string; a: string }[]; days: number };
 const NHS = (path: string, title: string) => ({ title, url: `https://www.nhs.uk/${path}` });
 const POSTS: Seed[] = [
@@ -79,8 +81,10 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(
 async function main() {
   for (const c of CATEGORIES) await db.insert(schema.categories).values(c).onConflictDoNothing();
   console.log("categories ok");
-  if (target === "prod") return;
-  for (const a of AUTHORS) await db.insert(schema.authors).values({ ...a, isSample: true }).onConflictDoNothing();
+  // Production carries no fictional dentists: every post is written and reviewed by the shared team profile.
+  const prod = target === "prod";
+  if (prod) await db.insert(schema.authors).values(TEAM).onConflictDoNothing();
+  else for (const a of AUTHORS) await db.insert(schema.authors).values({ ...a, isSample: true }).onConflictDoNothing();
   const cats = await db.select().from(schema.categories);
   const auth = await db.select().from(schema.authors);
   for (const s of POSTS) {
@@ -91,8 +95,8 @@ async function main() {
     const links = `<h2>Related reading</h2><ul>${others.map((o) => `<li><a href="/blogs/${o.file}">${parse(o.file).title}</a></li>`).join("")}<li><a href="/blogs/category/${s.cat}">More ${CATEGORIES.find((c) => c.slug === s.cat)!.name.toLowerCase()} guides</a></li></ul><p>For a second opinion in plain words, see <a href="${s.sources[0].url}">${s.sources[0].title}</a>.</p>`;
     const bodyHtml = sanitizeBody(`<p class="lead">If you have been wondering about ${s.kw}, this guide walks you through it calmly.</p>` + p.body + links);
     const words = wordCount(bodyHtml);
-    const author = auth.find((a) => a.slug === s.author)!;
-    const reviewer = auth.find((a) => a.slug === s.reviewer)!;
+    const author = auth.find((a) => a.slug === (prod ? TEAM.slug : s.author))!;
+    const reviewer = auth.find((a) => a.slug === (prod ? TEAM.slug : s.reviewer))!;
     const cat = cats.find((c) => c.slug === s.cat)!;
     const published = new Date(Date.now() - s.days * 86400000);
     const score = seoScore({ title: p.title, slug: s.file, seoTitle: s.seoTitle, metaDescription: s.meta, focusKeyword: s.kw, bodyHtml, coverImage: "/og-default.jpg", coverAlt: "x", ogImage: null, authorId: author.id, reviewerId: reviewer.id }).score;
@@ -100,7 +104,7 @@ async function main() {
       title: p.title, slug: s.file, eyebrow: cat.name, deck: p.deck, excerpt: p.deck, bodyHtml, coverGlyph: p.glyph,
       categoryId: cat.id, authorId: author.id, reviewerId: reviewer.id, status: "published", publishedAt: published, reviewedAt: published, updatedAt: published,
       seoTitle: s.seoTitle, metaDescription: s.meta, focusKeyword: s.kw, schemaType: "MedicalWebPage", faq: s.faq, sources: s.sources,
-      wordCount: words, readTime: readTime(words), seoScore: score, isSample: true,
+      wordCount: words, readTime: readTime(words), seoScore: score, isSample: !prod,
     }).returning({ id: schema.posts.id });
     for (const t of s.tags) {
       await db.insert(schema.tags).values({ name: t, slug: slug(t) }).onConflictDoNothing();

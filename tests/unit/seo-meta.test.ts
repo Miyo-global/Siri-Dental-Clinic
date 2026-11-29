@@ -44,3 +44,14 @@ describe("fitDescription", () => {
   });
   it("leaves in-range text alone", () => expect(fitDescription("y".repeat(150))).toBe("y".repeat(150)));
 });
+
+describe("team byline", () => {
+  it("treats the shared team profile as the clinic and dentists as people", async () => {
+    const { authorName, authorJsonLd, isOrgAuthor } = await import("@/lib/seo");
+    for (const n of ["Siri Dental team", "Admin", "siri admin", "Editorial"]) expect(isOrgAuthor(n)).toBe(true);
+    expect(isOrgAuthor("Dr. Meera Iyer")).toBe(false);
+    expect(authorName("Admin")).toBe("Siri Dental team");
+    expect(authorJsonLd({ name: "Siri Dental team", slug: "siri-dental-team" })).toEqual({ "@id": expect.stringMatching(/#organization$/) });
+    expect(authorJsonLd({ name: "Dr. Meera Iyer", slug: "dr-meera-iyer" })).toMatchObject({ "@type": "Person" });
+  });
+});
