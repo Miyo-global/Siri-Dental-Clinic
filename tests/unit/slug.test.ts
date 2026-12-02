@@ -1,5 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { isValidSlug, slugify } from "@/lib/slug";
+import { isValidSlug, mediaName, slugify, slugTyping } from "@/lib/slug";
+
+describe("slugTyping (slug field while typing)", () => {
+  it("keeps hyphens typed one key at a time", () => {
+    let v = "";
+    for (const ch of "qa-test-x") v = slugTyping(v + ch);
+    expect(v).toBe("qa-test-x");
+  });
+  it("lowercases, turns spaces and symbols into single hyphens", () => {
+    expect(slugTyping("QA Test__X")).toBe("qa-test-x");
+    expect(slugTyping("--a--b")).toBe("a-b");
+  });
+  it("is cleaned to a valid slug by slugify on blur", () => {
+    expect(isValidSlug(slugify(slugTyping("qa-test-")))).toBe(true);
+  });
+});
+
+describe("mediaName", () => {
+  it("drops the random upload prefix", () => {
+    expect(mediaName("https://x.r2.dev/uploads/2026/12/7223d9c188a3-smile-clinic.png")).toBe("smile-clinic.png");
+  });
+});
 
 describe("slugify", () => {
   it("lowercases, hyphenates and strips punctuation", () => {

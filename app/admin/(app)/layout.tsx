@@ -5,6 +5,7 @@ import { can } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
 import { Nav, type NavItem } from "../_components/Nav";
 import { SignOut } from "../_components/SignOut";
+import { MfaBanner } from "../_components/MfaBanner";
 
 const ROLE_LABEL = { writer: "Writer", reviewer: "Reviewer", editor: "Editor", admin: "Admin" } as const;
 
@@ -49,12 +50,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
           <Link href="/admin/security" className="btn ghost sm">Security</Link>
           <SignOut />
         </header>
-        {!s.mfa && (
-          <div className="banner tone-warning" role="note">
-            <span aria-hidden>!</span>
-            <p><strong>Two-step sign-in is off.</strong> Turn it on to protect patient-facing content. Publishing stays locked until you do. <Link href="/admin/security">Set it up now</Link></p>
-          </div>
-        )}
+        {!s.mfa && <MfaBanner />}
         <main id="main" tabIndex={-1}>{children}</main>
       </div>
     </div>

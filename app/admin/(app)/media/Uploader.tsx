@@ -9,20 +9,39 @@ type Picked = { file: File; url: string; width: number; height: number };
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"] as const;
 const MAX = 8 * 1024 * 1024;
 
+/** Checks the first bytes, so a text file renamed to .jpg is caught before upload. */
+async function looksLikeImage(file: File): Promise<boolean> {
+  const b = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const at = (i: number, ...xs: number[]) => xs.every((x, j) => b[i + j] === x);
+  const ascii = (i: number, s: string) => at(i, ...[...s].map((c) => c.charCodeAt(0)));
+  return at(0, 0xff, 0xd8, 0xff) // JPEG
+    || at(0, 0x89, 0x50, 0x4e, 0x47) // PNG
+    || ascii(0, "GIF8")
+    || (ascii(0, "RIFF") && ascii(8, "WEBP"))
+    || (ascii(4, "ftyp") && (ascii(8, "avif") || ascii(8, "avis")));
+}
+
 export function Uploader() {
   const router = useRouter();
   const [picked, setPicked] = useState<Picked | null>(null);
   const [focus, setFocus] = useState(50);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-  function choose(file: File | undefined) {
+  const reject = (msg: string) => { setError(msg); toast(msg, "error"); };
+
+  async function choose(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = ""; // so choosing the same file again still fires onChange
+    setError("");
     if (!file) return;
-    if (!TYPES.includes(file.type as (typeof TYPES)[number])) { toast("Use JPG, PNG, WebP, AVIF or GIF.", "error"); return; }
-    if (file.size > MAX) { toast("That file is over 8 MB.", "error"); return; }
+    if (file.size > MAX) { reject(`File too large: ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 8 MB.`); return; }
+    if (!TYPES.includes(file.type as (typeof TYPES)[number])) { reject("Not a supported image. Use JPG, PNG, WebP, AVIF or GIF."); return; }
+    if (!(await looksLikeImage(file))) { reject("Not a valid image. The file's contents do not match an image format."); return; }
     const url = URL.createObjectURL(file);
     const img = new window.Image();
     img.onload = () => setPicked({ file, url, width: img.naturalWidth, height: img.naturalHeight });
-    img.onerror = () => toast("That image could not be read.", "error");
+    img.onerror = () => { URL.revokeObjectURL(url); reject("Not a valid image. It could not be opened."); };
     img.src = url;
   }
 
@@ -35,9 +54,9 @@ export function Uploader() {
         body: JSON.stringify({ filename: picked.file.name, mime: picked.file.type, size: picked.file.size }),
       });
       const j = await pre.json();
-      if (!pre.ok) { toast(j.error || "Upload could not start.", "error"); return; }
+      if (!pre.ok) { reject(j.error || "Upload could not start."); return; }
       const put = await fetch(j.url, { method: "PUT", body: picked.file, headers: { "Content-Type": picked.file.type } });
-      if (!put.ok) { toast("The file did not upload. Please try again.", "error"); return; }
+      if (!put.ok) { reject("The file did not upload. Please try again."); return; }
       const r = await saveMedia({
         key: j.key, alt: String(fd.get("alt") || ""), caption: String(fd.get("caption") || ""), credit: String(fd.get("credit") || ""),
         width: picked.width, height: picked.height, size: picked.file.size, mime: picked.file.type as (typeof TYPES)[number],
@@ -59,11 +78,14 @@ export function Uploader() {
     <section className="card uploader" aria-labelledby="up-title">
       <h2 id="up-title">Upload an image</h2>
       {!picked ? (
-        <label className="drop">
-          <input type="file" accept={TYPES.join(",")} onChange={(e) => choose(e.target.files?.[0])} />
-          <span>Choose an image</span>
-          <span className="meta">JPG, PNG, WebP, AVIF or GIF. Up to 8 MB.</span>
-        </label>
+        <>
+          <label className="drop">
+            <input type="file" accept={TYPES.join(",")} onChange={(e) => void choose(e.currentTarget)} aria-describedby={error ? "up-error" : undefined} />
+            <span>Choose an image</span>
+            <span className="meta">JPG, PNG, WebP, AVIF or GIF. Up to 8 MB.</span>
+          </label>
+          {error && <p id="up-error" className="err" role="alert"><span aria-hidden>✕</span> {error}</p>}
+        </>
       ) : (
         <form className="grid-2" onSubmit={(e) => { e.preventDefault(); void upload(new FormData(e.currentTarget)); }}>
           <div className="stack">

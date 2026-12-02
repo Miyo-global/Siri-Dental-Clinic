@@ -2,6 +2,7 @@ import { desc } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { r2Configured } from "@/lib/r2";
+import { mediaName } from "@/lib/slug";
 import { requireStaff } from "@/lib/admin/guard";
 import { formatIstDate } from "@/lib/admin/ist";
 import { deleteMedia, updateMedia } from "../../_actions/content";
@@ -26,6 +27,7 @@ export default async function MediaPage() {
           {items.map((m) => (
             <li key={m.id} className="card media-item">
               <img src={m.url} alt={m.alt} loading="lazy" width={m.width ?? undefined} height={m.height ?? undefined} />
+              <p className="strong media-name" title={m.r2Key}>{mediaName(m.url)}</p>
               <p className="meta">{m.width && m.height ? `${m.width} × ${m.height}` : "Size unknown"} · {m.size ? `${Math.round(m.size / 1024)} KB` : ""} · {formatIstDate(m.createdAt)}</p>
               {m.consentConfirmed ? <Pill tone="success" icon="✓">Consent confirmed</Pill> : <Pill tone="warning" icon="!">Consent missing</Pill>}
               <details>
@@ -39,7 +41,7 @@ export default async function MediaPage() {
                   <button className="btn sm">Save</button>
                 </ActionForm>
                 {can(s.role, "media.delete") && (
-                  <ActionForm action={deleteMedia} success="Image deleted." confirm="Delete this image for good?">
+                  <ActionForm action={deleteMedia} success="Image deleted." confirm="Delete this image for good?" hideClosest=".media-item">
                     <input type="hidden" name="id" value={m.id} />
                     <button className="btn sm danger">Delete image</button>
                   </ActionForm>

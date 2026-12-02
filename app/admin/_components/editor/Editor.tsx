@@ -8,8 +8,9 @@ import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import { TableKit } from "@tiptap/extension-table";
+import TextAlign from "@tiptap/extension-text-align";
 import { publishBlockers, seoScore } from "@/lib/seo-score";
-import { slugify } from "@/lib/slug";
+import { mediaName, slugify, slugTyping } from "@/lib/slug";
 import { readTime, wordCount } from "@/lib/text";
 import { videoEmbedUrl } from "@/lib/admin/embed";
 import { formatIst, utcToIstLocal } from "@/lib/admin/ist";
@@ -29,6 +30,7 @@ type Res = { ok: true } | { ok: false; error: string };
 type Heading = { level: number; text: string; index: number };
 
 const AUTOSAVE_MS = 10_000;
+const TITLE_MAX = 200;
 
 const fdOf = (o: Record<string, string | number>) => {
   const fd = new FormData();
@@ -62,38 +64,50 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
   const [state, setState] = useState<SaveState>("idle");
   const [savedAt, setSavedAt] = useState<string | null>(initial.updatedAt);
   const [outline, setOutline] = useState<Heading[]>([]);
+  const [, setSelTick] = useState(0); // re-render the toolbar when the cursor moves (active marks, table bar)
   const [slash, setSlash] = useState<{ x: number; y: number } | null>(null);
   const [imgOpen, setImgOpen] = useState(false);
+  const [link, setLinkDlg] = useState<{ href: string; text: string; newTab: boolean; editing: boolean; hasSelection: boolean } | null>(null);
   const [tab, setTab] = useState<"seo" | "details" | "comments">("seo");
   const [busy, start] = useTransition();
   const dataRef = useRef(d);
   const idRef = useRef(id);
   const dirtyRef = useRef(false);
-  const savingRef = useRef(false);
+  const inflight = useRef<Promise<boolean> | null>(null);
   const imgDialog = useRef<HTMLDialogElement>(null);
-  dataRef.current = d;
+  const linkDialog = useRef<HTMLDialogElement>(null);
   idRef.current = id;
 
+  // dataRef changes at once, not on the next render, so a Save clicked straight after typing sends the new values.
+  const patch = useCallback((fn: (prev: EditorData) => EditorData) => {
+    dataRef.current = fn(dataRef.current);
+    setD(dataRef.current);
+  }, []);
+
   const set = useCallback((p: Partial<EditorData>) => {
-    setD((prev) => {
+    patch((prev) => {
       const next = { ...prev, ...p };
       if (p.title !== undefined && !slugTouched && prev.status !== "published") next.slug = slugify(p.title);
       return next;
     });
     dirtyRef.current = true;
     setState("dirty");
-  }, [slugTouched]);
+  }, [slugTouched, patch]);
 
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false, autolink: true, protocols: ["https", "mailto", "tel"] }, codeBlock: false, code: false }),
+      StarterKit.configure({ heading: { levels: [2, 3, 4] }, link: { openOnClick: false, autolink: true, protocols: ["https", "mailto", "tel"], HTMLAttributes: { target: null, rel: null },
+        // Site-relative links (/blogs/…) must survive reloading the saved document; the default check drops them.
+        isAllowedUri: (url, ctx) => /^(\/(?!\/)|#|https:\/\/|mailto:|tel:)/.test(url) || ctx.defaultValidate(url) } }),
+      TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
       Image.configure({ inline: false }),
       Placeholder.configure({ placeholder: "Start writing. Type / for blocks." }),
       TableKit.configure({ table: { resizable: false } }),
       Callout, CtaBlock, Video,
     ],
-    content: (initial.bodyJson as object) || initial.bodyHtml || "",
+    // Load from the sanitized HTML, the source of truth. Older saved JSON lost link hrefs and other attrs.
+    content: initial.bodyHtml || (initial.bodyJson as object) || "",
     editorProps: {
       attributes: { class: "prose", "aria-label": "Post body", role: "textbox", "aria-multiline": "true" },
       handleKeyDown: (view, event) => {
@@ -106,17 +120,35 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
       },
     },
     onCreate: ({ editor }) => setOutline(outlineOf(editor)),
+    onSelectionUpdate: () => setSelTick((n) => n + 1),
     onUpdate: ({ editor }) => {
       setOutline(outlineOf(editor));
-      set({ bodyHtml: editor.getHTML(), bodyJson: editor.getJSON() });
+      // Plain-JSON copy: ProseMirror attrs objects lose their keys when sent through a server action,
+      // which saved links without href and dropped alignment on reload.
+      set({ bodyHtml: editor.getHTML(), bodyJson: JSON.parse(JSON.stringify(editor.getJSON())) });
     },
   });
 
+  // One save at a time. A save asked for while another runs waits for it, then saves the newest data,
+  // so a click on Save during an autosave is never dropped.
   const save = useCallback(async (explicit: boolean, note?: string): Promise<boolean> => {
-    if (savingRef.current) return false;
+    while (inflight.current) await inflight.current.catch(() => false);
+    if (!explicit && !dirtyRef.current) return true;
+    const p = saveOnce(explicit, note);
+    inflight.current = p;
+    try { return await p; } finally { inflight.current = null; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const saveOnce = async (explicit: boolean, note?: string): Promise<boolean> => {
     const snap = dataRef.current;
     if (!snap.title.trim()) {
       if (explicit) toast("Add a title before saving.", "warning");
+      return false;
+    }
+    if (snap.title.length > TITLE_MAX) {
+      setState("error");
+      toast(`The title is ${snap.title.length} characters. Keep it to ${TITLE_MAX} or fewer, then save again.`, "error");
       return false;
     }
     if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -124,7 +156,6 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
       if (explicit) toast("You are offline. Your changes are kept on this page.", "warning");
       return false;
     }
-    savingRef.current = true;
     setState("saving");
     try {
       const r = await savePost({
@@ -141,7 +172,7 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
       setSavedAt(r.savedAt);
       if (r.redirected) {
         toast(`Slug changed. A 301 redirect from /blogs/${snap.originalSlug} now points here.`, "info");
-        setD((p) => ({ ...p, originalSlug: r.slug }));
+        patch((p) => ({ ...p, originalSlug: r.slug }));
       }
       if (!idRef.current) {
         idRef.current = r.id;
@@ -154,23 +185,30 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
       setState(navigator.onLine ? "error" : "offline");
       toast(navigator.onLine ? "Save failed. Please try again." : "You are offline. Changes are kept on this page.", "error");
       return false;
-    } finally {
-      savingRef.current = false;
     }
-  }, []);
+  };
 
   useEffect(() => {
     const t = setInterval(() => { if (dirtyRef.current) void save(false); }, AUTOSAVE_MS);
-    const before = (e: BeforeUnloadEvent) => { if (dirtyRef.current) { e.preventDefault(); e.returnValue = ""; } };
+    const before = (e: BeforeUnloadEvent) => { if (dirtyRef.current || inflight.current) { e.preventDefault(); e.returnValue = ""; } };
     const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); void save(true); } };
     const online = () => { if (dirtyRef.current) void save(false); };
     const offline = () => setState("offline");
+    // In-app links do not fire beforeunload, so ask before leaving with unsaved or still-saving changes.
+    const leave = (e: MouseEvent) => {
+      if (!dirtyRef.current && !inflight.current) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey || a.origin !== location.origin) return;
+      if (!window.confirm("You have unsaved changes. Leave this page and lose them?")) { e.preventDefault(); e.stopPropagation(); }
+    };
+    document.addEventListener("click", leave, true);
     window.addEventListener("beforeunload", before);
     window.addEventListener("keydown", key);
     window.addEventListener("online", online);
     window.addEventListener("offline", offline);
     return () => {
       clearInterval(t);
+      document.removeEventListener("click", leave, true);
       window.removeEventListener("beforeunload", before);
       window.removeEventListener("keydown", key);
       window.removeEventListener("online", online);
@@ -190,7 +228,7 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
       try {
         const r = await fn(fdOf({ id: idRef.current!, ...extra }));
         if (!r.ok) { toast(r.error, "error"); return; }
-        if ("status" in r && r.status) setD((p) => ({ ...p, status: r.status!, scheduledFor: r.scheduledFor ?? (r.status === "scheduled" ? p.scheduledFor : null) }));
+        if ("status" in r && r.status) patch((p) => ({ ...p, status: r.status!, scheduledFor: r.scheduledFor ?? (r.status === "scheduled" ? p.scheduledFor : null) }));
         toast(msg);
         router.refresh();
       } catch { toast("That did not go through. Please try again.", "error"); }
@@ -204,6 +242,9 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
     switch (kind) {
       case "h2": ch.setHeading({ level: 2 }).run(); break;
       case "h3": ch.setHeading({ level: 3 }).run(); break;
+      case "h4": ch.setHeading({ level: 4 }).run(); break;
+      case "code": ch.toggleCodeBlock().run(); break;
+      case "hr": ch.setHorizontalRule().run(); break;
       case "ul": ch.toggleBulletList().run(); break;
       case "ol": ch.toggleOrderedList().run(); break;
       case "quote": ch.toggleBlockquote().run(); break;
@@ -230,14 +271,42 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
     editor?.chain().focus().insertContent({ type: "video", attrs: { src } }).run();
   }
 
-  function setLink() {
+  function openLink() {
     if (!editor) return;
-    const prev = editor.getAttributes("link").href as string | undefined;
-    const url = window.prompt("Link address (https://, /blogs/... or mailto:)", prev || "");
-    if (url === null) return;
-    if (!url) { editor.chain().focus().unsetLink().run(); return; }
-    if (!/^(https:\/\/|\/|mailto:|tel:)/.test(url)) { toast("Links must start with https://, / or mailto:", "error"); return; }
-    editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+    const attrs = editor.getAttributes("link") as { href?: string; target?: string };
+    const editing = editor.isActive("link");
+    if (editing) editor.chain().extendMarkRange("link").run();
+    const { from, to, empty } = editor.state.selection;
+    const text = editor.state.doc.textBetween(from, to, " ");
+    setLinkDlg({ href: attrs.href || "", text, newTab: attrs.target === "_blank", editing, hasSelection: !empty });
+    setTimeout(() => linkDialog.current?.showModal(), 0);
+  }
+
+  function applyLink(href: string, text: string, newTab: boolean) {
+    if (!editor || !link) return false;
+    if (!/^(https:\/\/|\/|mailto:|tel:)/.test(href)) { toast("Links must start with https://, / (a page on this site), mailto: or tel:", "error"); return false; }
+    const attrs = { href, target: newTab ? "_blank" : null };
+    const ch = editor.chain().focus();
+    if (!link.hasSelection) {
+      const label = text.trim() || href;
+      ch.insertContent({ type: "text", text: label, marks: [{ type: "link", attrs }] }).run();
+    } else if (text.trim() && text !== editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, " ")) {
+      ch.insertContent({ type: "text", text: text.trim(), marks: [{ type: "link", attrs }] }).run();
+    } else {
+      ch.extendMarkRange("link").setLink(attrs).run();
+    }
+    return true;
+  }
+
+  function insertImage(src: string, alt: string) {
+    if (!editor) return false;
+    if (editor.isActive("table")) {
+      toast("Images cannot go inside a table. Put the cursor below the table, then insert the image.", "warning");
+      return false;
+    }
+    const ok = editor.chain().focus().setImage({ src, alt }).run();
+    if (!ok) toast("The image could not be placed here. Put the cursor on an empty line and try again.", "error");
+    return ok;
   }
 
   const status = STATUS[d.status] ?? STATUS.draft;
@@ -247,6 +316,14 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
     d.status === "draft" && perms.submit ? { label: "Send to review", run: () => runStatus(submitForReview, {}, "Sent for review.") }
     : (d.status === "approved" || d.status === "scheduled") && canPublishNow ? { label: "Publish now", run: () => runStatus(publishPost, {}, "Published.", "Publish this post now?"), disabled: blockers.length > 0 }
     : null;
+
+  // Everything that stops this user publishing right now, in plain words, shown from the top bar.
+  const whyNot = d.status === "published" ? [] : [
+    ...(!perms.publish ? ["Your role cannot publish. An editor or admin publishes approved posts."] : []),
+    ...(perms.publish && !perms.mfa ? ["Two-step sign-in is off. Turn it on in Security."] : []),
+    ...(d.status === "draft" ? ["Send the post to review. A medical reviewer must approve it."] : d.status === "in_review" ? ["Waiting for a medical reviewer to approve it."] : []),
+    ...blockers.filter((b) => !b.startsWith("A medical reviewer")),
+  ];
 
   const stateLabel: Record<SaveState, string> = {
     idle: savedAt ? `Saved ${formatIst(savedAt)}` : "Not saved yet",
@@ -266,6 +343,16 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
           {id && <Link className="btn sm ghost" href={`/admin/posts/${id}/preview`} target="_blank">Preview</Link>}
           <button type="button" className={`btn sm ${primary ? "" : "primary"}`} onClick={() => void save(true)} disabled={state === "saving"}>Save</button>
           {primary && <button type="button" className="btn sm primary" onClick={primary.run} disabled={busy || primary.disabled}>{primary.label}</button>}
+          {whyNot.length > 0 && (
+            <details className="why-not">
+              <summary className="btn sm ghost">Why can&apos;t I publish?</summary>
+              <div className="why-pop">
+                <p className="strong">Before this post can go live:</p>
+                <ul className="checks">{whyNot.map((b) => <li key={b} className="fail"><span aria-hidden>○</span><span>{b}</span></li>)}</ul>
+                <button type="button" className="btn sm" onClick={() => { setTab("details"); document.getElementById("publish")?.scrollIntoView({ behavior: "smooth" }); }}>Open publishing settings</button>
+              </div>
+            </details>
+          )}
         </div>
       </div>
 
@@ -292,12 +379,15 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
           <label className="sr-only" htmlFor="ed-eyebrow">Eyebrow</label>
           <input id="ed-eyebrow" className="ed-eyebrow" placeholder="EYEBROW, FOR EXAMPLE TREATMENTS" value={d.eyebrow} onChange={(e) => set({ eyebrow: e.target.value })} />
           <label className="sr-only" htmlFor="ed-title">Title</label>
-          <textarea id="ed-title" className="ed-title" rows={2} placeholder="Post title" value={d.title} onChange={(e) => set({ title: e.target.value })} />
+          <textarea id="ed-title" className="ed-title" rows={2} placeholder="Post title" value={d.title} maxLength={TITLE_MAX} aria-describedby="title-count" onChange={(e) => set({ title: e.target.value.replace(/\n/g, " ") })} />
+          <p id="title-count" className={`meta counter ${d.title.length > TITLE_MAX - 20 ? "near" : ""}`}>The title is the page&apos;s main heading (H1). {d.title.length}/{TITLE_MAX} characters</p>
           <label className="sr-only" htmlFor="ed-deck">Deck</label>
           <textarea id="ed-deck" className="ed-deck" rows={2} placeholder="One or two calm sentences that set up the article." value={d.deck} onChange={(e) => set({ deck: e.target.value })} />
           <div className="slug-row">
             <label className="field inline"><span>/blogs/</span>
-              <input value={d.slug} onChange={(e) => { setSlugTouched(true); set({ slug: slugify(e.target.value) || e.target.value.toLowerCase() }); }} aria-label="Slug" />
+              <input value={d.slug} aria-label="Slug" spellCheck={false} autoCapitalize="off"
+                onChange={(e) => { setSlugTouched(true); set({ slug: slugTyping(e.target.value) }); }}
+                onBlur={() => { const clean = slugify(d.slug); if (clean !== d.slug) set({ slug: clean }); }} />
             </label>
             {!slugTouched && <span className="meta">Follows the title</span>}
           </div>
@@ -305,7 +395,7 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
             <p className="banner tone-warning" role="alert"><span aria-hidden>!</span>This post is live. Saving will create a 301 redirect from /blogs/{d.originalSlug} to /blogs/{d.slug}.</p>
           )}
 
-          <Toolbar editor={editor} onImage={openImage} onVideo={insertVideo} onLink={setLink} />
+          <Toolbar editor={editor} onImage={openImage} onVideo={insertVideo} onLink={openLink} />
           <div className="ed-body">
             <EditorContent editor={editor} />
           </div>
@@ -395,7 +485,7 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
                   const m = media.find((x) => x.url === e.target.value);
                   set({ coverImage: e.target.value, coverAlt: d.coverAlt || m?.alt || "" });
                 }}>
-                  <option value="">No cover</option>{media.map((m) => <option key={m.id} value={m.url}>{m.alt.slice(0, 60)}</option>)}
+                  <option value="">No cover</option>{media.map((m) => <option key={m.id} value={m.url}>{mediaName(m.url)} · {m.alt.slice(0, 50)}</option>)}
                 </select>
               </label>
               <label className="field"><span>Cover alt text</span><input value={d.coverAlt} onChange={(e) => set({ coverAlt: e.target.value })} /></label>
@@ -459,24 +549,51 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
             const alt = String(fd.get("alt") || "").trim();
             if (!src || !alt) { e.preventDefault(); toast("Choose an image and describe it in the alt text.", "error"); return; }
             if (!/^(https:\/\/|\/)/.test(src)) { e.preventDefault(); toast("Image links must start with https://", "error"); return; }
-            editor?.chain().focus().setImage({ src, alt }).run();
+            if (!insertImage(src, alt)) e.preventDefault();
           }}>
             <h2 id="img-dlg-title">Insert image</h2>
-            <label className="field"><span>Image</span>
-              <select name="src" required defaultValue="" onChange={(e) => {
-                const m = media.find((x) => x.url === e.target.value);
-                const alt = e.currentTarget.form?.elements.namedItem("alt") as HTMLInputElement | null;
-                if (m && alt && !alt.value) alt.value = m.alt;
-              }}>
-                <option value="" disabled>Choose from media library</option>
-                {media.map((m) => <option key={m.id} value={m.url}>{m.alt.slice(0, 70)}</option>)}
-              </select>
-            </label>
+            {!media.length ? <p className="meta">No images yet. <Link href="/admin/media" target="_blank">Upload one in the media library</Link>.</p> : (
+              <fieldset className="bare">
+                <legend>Image</legend>
+                <div className="pick-grid">
+                  {media.map((m) => (
+                    <label key={m.id} className="pick">
+                      <input type="radio" name="src" value={m.url} required onChange={(e) => {
+                        const alt = e.currentTarget.form?.elements.namedItem("alt") as HTMLInputElement | null;
+                        if (alt && !alt.value) alt.value = m.alt;
+                      }} />
+                      <img src={m.url} alt="" loading="lazy" />
+                      <span className="pick-name" title={m.alt}>{mediaName(m.url)}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             <label className="field"><span>Alt text (required)</span><input name="alt" required minLength={3} /></label>
             <p className="hint">Describe what the image shows for people who cannot see it.</p>
             <div className="row">
               <button className="btn primary">Insert</button>
               <button type="button" className="btn" onClick={() => imgDialog.current?.close()}>Cancel</button>
+            </div>
+          </form>
+        </dialog>
+      )}
+
+      {link && (
+        <dialog ref={linkDialog} className="dialog" aria-labelledby="link-dlg-title" onClose={() => setLinkDlg(null)}>
+          <form method="dialog" className="stack" onSubmit={(e) => {
+            const fd = new FormData(e.currentTarget);
+            if (!applyLink(String(fd.get("href") || "").trim(), String(fd.get("text") || ""), fd.get("newTab") === "on")) e.preventDefault();
+          }}>
+            <h2 id="link-dlg-title">{link.editing ? "Edit link" : "Add link"}</h2>
+            <label className="field"><span>Link address</span><input name="href" defaultValue={link.href} required placeholder="https://… or /blogs/…" autoFocus /></label>
+            <p className="hint">Use https:// for other sites, /blogs/… for pages on this site, or mailto: and tel:.</p>
+            <label className="field"><span>Text to show</span><input name="text" defaultValue={link.text} placeholder="Leave as is to keep the selected text" /></label>
+            <label className="check"><input type="checkbox" name="newTab" defaultChecked={link.newTab} /> Open in a new tab</label>
+            <div className="row">
+              <button className="btn primary">{link.editing ? "Update link" : "Add link"}</button>
+              {link.editing && <button type="button" className="btn danger" onClick={() => { editor?.chain().focus().extendMarkRange("link").unsetLink().run(); linkDialog.current?.close(); }}>Remove link</button>}
+              <button type="button" className="btn" onClick={() => linkDialog.current?.close()}>Cancel</button>
             </div>
           </form>
         </dialog>
@@ -491,28 +608,86 @@ function Toolbar({ editor, onImage, onVideo, onLink }: { editor: TipTap | null; 
     <button type="button" aria-label={name} title={name} aria-pressed={active} onClick={run}>{label}</button>
   );
   const c = () => editor.chain().focus();
+  const block = editor.isActive("heading", { level: 2 }) ? "h2" : editor.isActive("heading", { level: 3 }) ? "h3" : editor.isActive("heading", { level: 4 }) ? "h4" : editor.isActive("codeBlock") ? "code" : "p";
+  const align = (a: "left" | "center" | "right") => editor.isActive({ textAlign: a });
+  const inTable = editor.isActive("table");
+  const t = (label: string, name: string, run: () => boolean) => (
+    <button type="button" aria-label={name} title={name} onClick={() => { if (!run()) toast("That is not possible here.", "warning"); }}>{label}</button>
+  );
   return (
-    <div className="toolbar" role="toolbar" aria-label="Formatting">
-      {b("B", "Bold", () => c().toggleBold().run(), editor.isActive("bold"))}
-      {b("I", "Italic", () => c().toggleItalic().run(), editor.isActive("italic"))}
-      {b("H2", "Heading 2", () => c().toggleHeading({ level: 2 }).run(), editor.isActive("heading", { level: 2 }))}
-      {b("H3", "Heading 3", () => c().toggleHeading({ level: 3 }).run(), editor.isActive("heading", { level: 3 }))}
-      {b("• List", "Bullet list", () => c().toggleBulletList().run(), editor.isActive("bulletList"))}
-      {b("1. List", "Numbered list", () => c().toggleOrderedList().run(), editor.isActive("orderedList"))}
-      {b("Quote", "Quote", () => c().toggleBlockquote().run(), editor.isActive("blockquote"))}
-      {b("Link", "Link", onLink, editor.isActive("link"))}
-      {b("Image", "Image", onImage)}
-      {b("Table", "Table", () => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}
-      {b("Video", "Video embed", onVideo)}
-      {b("Undo", "Undo", () => c().undo().run())}
-      {b("Redo", "Redo", () => c().redo().run())}
+    <div className="toolbar-wrap">
+      <div className="toolbar" role="toolbar" aria-label="Formatting">
+        <div className="tb-group">
+          <label className="sr-only" htmlFor="tb-block">Text style</label>
+          <select id="tb-block" className="tb-select" value={block} onChange={(e) => {
+            const v = e.target.value;
+            if (v === "p") c().setParagraph().run();
+            else if (v === "code") c().setCodeBlock().run();
+            else c().setHeading({ level: Number(v.slice(1)) as 2 | 3 | 4 }).run();
+          }}>
+            <option value="p">Normal text</option>
+            <option value="h2">Heading 2</option>
+            <option value="h3">Heading 3</option>
+            <option value="h4">Heading 4</option>
+            <option value="code">Code block</option>
+          </select>
+        </div>
+        <div className="tb-group">
+          {b("B", "Bold (Ctrl+B)", () => c().toggleBold().run(), editor.isActive("bold"))}
+          {b("I", "Italic (Ctrl+I)", () => c().toggleItalic().run(), editor.isActive("italic"))}
+          {b("U", "Underline (Ctrl+U)", () => c().toggleUnderline().run(), editor.isActive("underline"))}
+          {b("S", "Strikethrough", () => c().toggleStrike().run(), editor.isActive("strike"))}
+          {b("</>", "Inline code", () => c().toggleCode().run(), editor.isActive("code"))}
+        </div>
+        <div className="tb-group">
+          {b("• List", "Bullet list", () => c().toggleBulletList().run(), editor.isActive("bulletList"))}
+          {b("1. List", "Numbered list", () => c().toggleOrderedList().run(), editor.isActive("orderedList"))}
+          {b("Quote", "Quote", () => c().toggleBlockquote().run(), editor.isActive("blockquote"))}
+          {b("―", "Divider line", () => c().setHorizontalRule().run())}
+        </div>
+        <div className="tb-group">
+          {b("Left", "Align left", () => c().setTextAlign("left").run(), align("left"))}
+          {b("Centre", "Align centre", () => c().setTextAlign("center").run(), align("center"))}
+          {b("Right", "Align right", () => c().setTextAlign("right").run(), align("right"))}
+        </div>
+        <div className="tb-group">
+          {b("Link", "Link", onLink, editor.isActive("link"))}
+          {b("Image", "Image", onImage)}
+          {b("Table", "Table", () => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), inTable)}
+          {b("Video", "Video embed", onVideo)}
+        </div>
+        <div className="tb-group">
+          {b("↶", "Undo (Ctrl+Z)", () => c().undo().run())}
+          {b("↷", "Redo (Ctrl+Shift+Z)", () => c().redo().run())}
+        </div>
+      </div>
+      {inTable && (
+        <div className="toolbar table-bar" role="toolbar" aria-label="Table">
+          <span className="meta">Table:</span>
+          <div className="tb-group">
+            {t("+ Row above", "Add row above", () => c().addRowBefore().run())}
+            {t("+ Row below", "Add row below", () => c().addRowAfter().run())}
+            {t("− Row", "Delete row", () => c().deleteRow().run())}
+          </div>
+          <div className="tb-group">
+            {t("+ Col left", "Add column left", () => c().addColumnBefore().run())}
+            {t("+ Col right", "Add column right", () => c().addColumnAfter().run())}
+            {t("− Col", "Delete column", () => c().deleteColumn().run())}
+          </div>
+          <div className="tb-group">
+            {t("Header row", "Turn the header row on or off", () => c().toggleHeaderRow().run())}
+            {t("Merge / split", "Merge or split cells", () => c().mergeOrSplit().run())}
+          </div>
+          <button type="button" className="danger-text" aria-label="Delete table" title="Delete table" onClick={() => { if (window.confirm("Delete this table?")) c().deleteTable().run(); }}>Delete table</button>
+        </div>
+      )}
     </div>
   );
 }
 
 const SLASH = [
-  ["h2", "Heading 2"], ["h3", "Heading 3"], ["ul", "Bullet list"], ["ol", "Numbered list"], ["quote", "Quote"],
-  ["table", "Table"], ["image", "Image"], ["video", "Video embed"], ["callout", "Callout"], ["faq", "FAQ block"], ["cta", "Appointment CTA"],
+  ["h2", "Heading 2"], ["h3", "Heading 3"], ["h4", "Heading 4"], ["ul", "Bullet list"], ["ol", "Numbered list"], ["quote", "Quote"],
+  ["code", "Code block"], ["hr", "Divider line"], ["table", "Table"], ["image", "Image"], ["video", "Video embed"], ["callout", "Callout"], ["faq", "FAQ block"], ["cta", "Appointment CTA"],
 ] as const;
 
 function SlashMenu({ x, y, onPick, onClose }: { x: number; y: number; onPick: (k: string) => void; onClose: () => void }) {

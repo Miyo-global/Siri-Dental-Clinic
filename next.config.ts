@@ -5,9 +5,10 @@ const r2Hosts = ["pub-4e18e8c56be94477b7a62134d92afad8.r2.dev", "pub-9e41fc23b33
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
-  "style-src 'self' 'unsafe-inline'",
+  // Google Fonts only for the admin preview frame (a sandboxed srcdoc cannot load the self-hosted next/font files).
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   `img-src 'self' data: blob: ${r2Hosts.map((h) => `https://${h}`).join(" ")}`,
-  "font-src 'self'",
+  "font-src 'self' https://fonts.gstatic.com",
   `connect-src 'self' https://*.r2.cloudflarestorage.com`,
   "media-src 'self'",
   "frame-src https://www.youtube-nocookie.com https://player.vimeo.com",
@@ -47,6 +48,9 @@ const config: NextConfig = {
       { source: "/blog/:slug.html", destination: "/blogs/:slug", permanent: true },
       { source: "/blog/:slug", destination: "/blogs/:slug", permanent: true },
       { source: "/index.html", destination: "/", permanent: true },
+      { source: "/feed", destination: "/blogs/rss.xml", permanent: true },
+      { source: "/feed.xml", destination: "/blogs/rss.xml", permanent: true },
+      { source: "/blogs/feed", destination: "/blogs/rss.xml", permanent: true },
     ];
   },
 };

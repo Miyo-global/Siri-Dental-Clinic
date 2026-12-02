@@ -18,7 +18,7 @@ import type { StaffSession } from "@/lib/auth";
 
 const { posts, postTags, tags, revisions, comments, redirects } = schema;
 
-const optText = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
+const optText = (max: number) => z.string().trim().max(max, `Keep this to ${max} characters or fewer.`).nullish().transform((v) => v || null);
 const optUrl = z.string().trim().max(1000).nullish()
   .refine((v) => !v || /^https:\/\//.test(v) || /^\/[^/]/.test(v), "Use an https:// link or a site path.")
   .transform((v) => v || null);
@@ -26,7 +26,7 @@ const optId = z.number().int().positive().nullish().transform((v) => v ?? null);
 
 const PostInput = z.object({
   id: z.number().int().positive().optional(),
-  title: z.string().trim().min(1, "Add a title first.").max(200),
+  title: z.string().trim().min(1, "Add a title first.").max(200, "Keep the title to 200 characters or fewer."),
   slug: z.string().trim().refine(isValidSlug, "Slug can use lowercase letters, numbers and single hyphens."),
   eyebrow: optText(80), deck: optText(400), excerpt: optText(600),
   categoryId: optId, authorId: optId, reviewerId: optId,

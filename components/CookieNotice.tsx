@@ -11,7 +11,7 @@ export function CookieNotice() {
   return (
     <div className="cookie" role="region" aria-label="Cookie notice">
       <span>We only use essential cookies. No tracking, no ads. <a href="/privacy">Privacy</a></span>
-      <button className="btn btn-ghost" type="button" onClick={() => { localStorage.setItem("sd-cookie-ok", "1"); setDismissed(true); }}>Got it</button>
+      <button className="btn btn-primary" type="button" onClick={() => { localStorage.setItem("sd-cookie-ok", "1"); setDismissed(true); }}>Got it</button>
     </div>
   );
 }

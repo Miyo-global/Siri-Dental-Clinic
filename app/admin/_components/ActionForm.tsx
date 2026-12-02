@@ -7,8 +7,10 @@ import { toast } from "./toast";
 type R = { ok: true } | { ok: false; error: string };
 
 export function ActionForm({
-  action, children, confirm, success = "Saved.", className, redirectTo, reset = false, label,
+  action, children, confirm, success = "Saved.", className, redirectTo, reset = false, label, hideClosest,
 }: {
+  /** CSS selector of an ancestor to hide at once on success, for example a deleted grid item. */
+  hideClosest?: string;
   action: (fd: FormData) => Promise<R>;
   children: ReactNode;
   confirm?: string;
@@ -36,6 +38,7 @@ export function ActionForm({
             const r = await action(fd);
             if (r.ok) {
               toast(success, "success");
+              if (hideClosest) (form.closest(hideClosest) as HTMLElement | null)?.setAttribute("hidden", "");
               if (reset) form.reset();
               if (redirectTo) router.push(redirectTo);
               else router.refresh();

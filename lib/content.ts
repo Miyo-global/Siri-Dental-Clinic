@@ -99,16 +99,25 @@ export async function tagsWithPosts() {
     .where(published()).groupBy(tags.id);
 }
 
+const newest = (ds: (Date | null | undefined)[]) => ds.reduce<Date | null>((m, d) => (d && (!m || d > m) ? d : m), null);
+
+/** Sitemap rows. Each archive page's lastmod is the newest update among its own indexable posts. */
 export async function sitemapData() {
-  const ps = await db().select({ slug: posts.slug, updatedAt: posts.updatedAt, coverImage: posts.coverImage, categoryId: posts.categoryId, authorId: posts.authorId, reviewerId: posts.reviewerId, robots: posts.robots })
+  const ps = await db().select({ id: posts.id, slug: posts.slug, updatedAt: posts.updatedAt, coverImage: posts.coverImage, categoryId: posts.categoryId, authorId: posts.authorId, reviewerId: posts.reviewerId, robots: posts.robots })
     .from(posts).where(published());
   const indexable = ps.filter((p) => !(p.robots || "").includes("noindex"));
+  const byId = new Map(indexable.map((p) => [p.id, p]));
   const cats = await getCategories();
-  const usedCats = cats.filter((c) => indexable.some((p) => p.categoryId === c.id));
-  const tg = await tagsWithPosts();
+  const usedCats = cats.filter((c) => indexable.some((p) => p.categoryId === c.id))
+    .map((c) => ({ ...c, lastmod: newest(indexable.filter((p) => p.categoryId === c.id).map((p) => p.updatedAt))! }));
+  const links = indexable.length ? await db().select({ tagId: postTags.tagId, postId: postTags.postId }).from(postTags).where(inArray(postTags.postId, [...byId.keys()])) : [];
+  const tg = (await tagsWithPosts())
+    .map((t) => ({ ...t, lastmod: newest(links.filter((l) => l.tagId === t.id).map((l) => byId.get(l.postId)?.updatedAt)) }))
+    .filter((t): t is typeof t & { lastmod: Date } => !!t.lastmod);
   const authorIds = new Set(indexable.flatMap((p) => [p.authorId, p.reviewerId]).filter(Boolean) as number[]);
-  const au = authorIds.size ? await db().select({ id: authors.id, slug: authors.slug, updatedAt: authors.updatedAt }).from(authors).where(inArray(authors.id, [...authorIds])) : [];
-  const latest = indexable.reduce<Date | null>((m, p) => (!m || p.updatedAt > m ? p.updatedAt : m), null);
+  const au = (authorIds.size ? await db().select({ id: authors.id, slug: authors.slug, updatedAt: authors.updatedAt }).from(authors).where(inArray(authors.id, [...authorIds])) : [])
+    .map((a) => ({ ...a, lastmod: newest([a.updatedAt, ...indexable.filter((p) => p.authorId === a.id || p.reviewerId === a.id).map((p) => p.updatedAt)])! }));
+  const latest = newest(indexable.map((p) => p.updatedAt));
   return { posts: indexable, categories: usedCats, tags: tg, authors: au, latest };
 }
 
