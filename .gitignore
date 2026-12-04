@@ -15,3 +15,7 @@ playwright-report/
 .wrangler/
 AGENTS.md
 CLAUDE.md
+
+# QA passwords and other local-only notes
+*.local.txt
+!.env.example
