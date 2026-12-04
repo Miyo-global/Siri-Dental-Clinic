@@ -85,6 +85,6 @@ export const GST_RATES = [0, 5, 12, 18, 28] as const;
 
 /** Settings key "clinic". The invoice builder reads exactly these field names. */
 export type ClinicDetails = {
-  name: string; legalName: string; gstin: string; address: string; phone: string; email: string; invoicePrefix: string; invoiceFooter: string;
+  name: string; legalName: string; gstin: string; address: string; phone: string; email: string; invoicePrefix: string; invoiceFooter: string; upiId?: string;
 };
 export const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;

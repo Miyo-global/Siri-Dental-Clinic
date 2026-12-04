@@ -34,6 +34,8 @@ export async function saveDoctor(fd: FormData) {
       registrationNo: opt(60),
       nameConfirmed: check,
       active: check,
+      public: check,
+      userId: z.string().trim().max(64).optional().transform((v) => v || null),
     }).parse(formObj(fd));
     const { id, ...v } = d;
     if (id) {
@@ -87,8 +89,37 @@ export async function saveClinic(fd: FormData) {
       invoicePrefix: z.string().trim().toUpperCase().optional().transform((v) => v || "SD")
         .refine((v) => /^[A-Z0-9]{1,8}$/.test(v), "Invoice prefix can use up to 8 letters and numbers."),
       invoiceFooter: t(1000),
+      upiId: z.string().trim().max(80).optional().transform((v) => v ?? "")
+        .refine((v) => !v || /^[\w.-]{2,}@[a-zA-Z]{2,}$/.test(v), "Enter a UPI ID like siridental@okhdfc, or leave it empty."),
     }).parse(formObj(fd));
     await db().insert(settings).values({ key: "clinic", value }).onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
     await audit(s, "clinic.save", "setting", "clinic");
+  });
+}
+
+export async function saveBranch(fd: FormData) {
+  return act("crm.settings", async (s) => {
+    const d = z.object({ id: z.coerce.number().int().positive(), phone: opt(40), hours: z.string().trim().min(3, "Enter the opening hours.").max(120), active: check }).parse(formObj(fd));
+    const [row] = await db().update(schema.branches).set({ phone: d.phone, hours: d.hours, active: d.active }).where(eq(schema.branches.id, d.id)).returning({ id: schema.branches.id });
+    if (!row) throw new UserError("That branch no longer exists.");
+    await audit(s, "branch.update", "branch", d.id, { hours: d.hours, active: d.active });
+  });
+}
+
+export async function addLeave(fd: FormData) {
+  return act("crm.settings", async (s) => {
+    const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a date.");
+    const d = z.object({ doctorId: z.coerce.number().int().positive({ error: "Pick a doctor." }), fromDate: day, toDate: day, reason: opt(200) }).parse(formObj(fd));
+    if (d.toDate < d.fromDate) throw new UserError("The last day must be on or after the first day.");
+    const [row] = await db().insert(schema.doctorLeave).values(d).returning({ id: schema.doctorLeave.id });
+    await audit(s, "doctor.leave_add", "doctor", d.doctorId, { leaveId: row.id, from: d.fromDate, to: d.toDate });
+  });
+}
+
+export async function deleteLeave(fd: FormData) {
+  return act("crm.settings", async (s) => {
+    const id = z.coerce.number().int().positive().parse(fd.get("id"));
+    const [row] = await db().delete(schema.doctorLeave).where(eq(schema.doctorLeave.id, id)).returning({ doctorId: schema.doctorLeave.doctorId });
+    if (row) await audit(s, "doctor.leave_delete", "doctor", row.doctorId, { leaveId: id });
   });
 }

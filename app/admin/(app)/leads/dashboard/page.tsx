@@ -9,6 +9,7 @@ import { Denied, Empty, PageHead } from "../../../_components/ui";
 export const metadata = { title: "Lead dashboard", robots: { index: false, follow: false } };
 
 const PERIODS = [{ id: "30", label: "30 days" }, { id: "90", label: "90 days" }, { id: "365", label: "12 months" }] as const;
+const daysAgo = (d: number) => new Date(Date.now() - d * 864e5);
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
 export default async function LeadDashboard({ searchParams }: { searchParams: Promise<{ days?: string; branch?: string }> }) {
@@ -18,7 +19,7 @@ export default async function LeadDashboard({ searchParams }: { searchParams: Pr
   const days = PERIODS.find((p) => p.id === sp.days)?.id ?? "30";
   const branch = Number(sp.branch) || null;
   const { leads, invoices, branches } = schema;
-  const since = new Date(Date.now() - Number(days) * 864e5);
+  const since = daysAgo(Number(days));
   const where = and(gte(leads.createdAt, since), branch ? eq(leads.branchId, branch) : undefined);
   const reply = sql<number | null>`percentile_cont(0.5) within group (order by extract(epoch from (${leads.firstResponseAt} - ${leads.createdAt})))`;
   // Revenue: paid amount on invoices of patients these leads became.

@@ -112,3 +112,9 @@ export const invoiceFormSchema = z.object({
   items: z.array(invoiceItemSchema).min(1, "Add at least one line item.").max(100, "Up to 100 lines per invoice."),
 }).refine((v) => !v.dueDate || v.dueDate >= v.issueDate, { message: "Due date cannot be before the issue date.", path: ["dueDate"] });
 export type InvoiceForm = z.infer<typeof invoiceFormSchema>;
+
+/** UPI deep link (NPCI spec). Any UPI app opens it with the amount filled in. */
+export function upiLink(o: { pa: string; pn: string; paise: number; note: string }): string {
+  const p = new URLSearchParams({ pa: o.pa, pn: o.pn, am: (o.paise / 100).toFixed(2), cu: "INR", tn: o.note });
+  return `upi://pay?${p.toString().replace(/\+/g, "%20")}`;
+}

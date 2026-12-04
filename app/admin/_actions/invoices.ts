@@ -88,6 +88,7 @@ const paymentSchema = z.object({
   method: z.enum(PAY_METHODS.map((m) => m.id) as [string, ...string[]], { error: "Choose how it was paid." }),
   reference: z.string().trim().max(120).optional().transform((v) => v || null),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the payment date."),
+  kind: z.enum(["payment", "deposit"]).optional().default("payment"),
 });
 
 export async function recordPayment(fd: FormData) {
@@ -102,7 +103,7 @@ export async function recordPayment(fd: FormData) {
     const due = balance(inv.totalPaise, inv.paidPaise);
     if (amountPaise > due) throw new UserError(`That is more than the balance due.`);
     try {
-      await db().insert(payments).values({ invoiceId: inv.id, amountPaise, method: f.method, reference: f.reference, paidAt: istLocalToUtc(`${f.date}T12:00`), recordedBy: s.userId });
+      await db().insert(payments).values({ invoiceId: inv.id, amountPaise, kind: f.kind, method: f.method, reference: f.reference, paidAt: istLocalToUtc(`${f.date}T12:00`), recordedBy: s.userId });
     } catch (e) {
       if (isUnique(e)) throw new UserError("A payment with this method and reference is already recorded.");
       throw e;
@@ -123,5 +124,20 @@ export async function voidInvoice(fd: FormData) {
     const notes = [inv.notes, `Voided: ${reason}`].filter(Boolean).join("\n");
     await db().update(invoices).set({ status: "void", notes, updatedAt: new Date() }).where(eq(invoices.id, id));
     await audit(s, "invoice.void", "invoice", id, { reason, previousStatus: inv.status, paidPaise: inv.paidPaise });
+  });
+}
+
+/** Refund part or all of what was paid. Stored as a negative payment so the paid total and status stay correct. */
+export async function refundPayment(fd: FormData) {
+  return act("invoices.void", async (s) => {
+    const f = z.object({ invoiceId: idSchema, amount: z.string().trim().min(1, "Enter the amount."), method: z.enum(PAY_METHODS.map((m) => m.id) as [string, ...string[]]), reason: z.string().trim().min(3, "Give a reason.").max(300) }).parse(Object.fromEntries(fd.entries()));
+    const amountPaise = toPaise(f.amount);
+    if (!Number.isInteger(amountPaise) || amountPaise <= 0) throw new UserError("Enter an amount more than zero.");
+    const [inv] = await db().select().from(invoices).where(eq(invoices.id, f.invoiceId));
+    if (!inv) throw new UserError("Invoice not found.");
+    if (amountPaise > inv.paidPaise) throw new UserError("You cannot refund more than was paid.");
+    await db().insert(payments).values({ invoiceId: inv.id, amountPaise: -amountPaise, kind: "refund", method: f.method, reference: `refund:${Date.now()}`, recordedBy: s.userId });
+    await syncInvoicePaid(inv.id);
+    await audit(s, "invoice.refund", "invoice", inv.id, { amountPaise, method: f.method, reason: f.reason });
   });
 }
