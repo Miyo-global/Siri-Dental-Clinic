@@ -9,9 +9,9 @@ import { CATEGORIES, SERVICES, servicesIn, WHATSAPP_HREF } from "@/lib/services"
 import { absUrl, BUSINESS, PROD_ORIGIN } from "@/lib/site";
 
 export const metadata: Metadata = buildMetadata({
-  title: "Dental treatments in Hyderabad",
+  title: "Dental treatments across Andhra Pradesh and Telangana",
   path: "/treatments",
-  description: "Check-ups, fillings, root canals, implants, braces and aligners, children's dentistry, gum care and whitening at Siri Dental, Hyderabad. Every step explained first.",
+  description: "Check-ups, fillings, root canals, implants, braces and aligners, children's dentistry, gum care and whitening at Siri Dental. Every step explained first.",
 });
 
 const clinicLd = {

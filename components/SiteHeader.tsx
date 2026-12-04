@@ -1,11 +1,11 @@
 import { LogoMark } from "./Logo";
-import { isComingSoon } from "@/lib/site";
 
-export function SiteHeader({ current }: { current?: "blog" | "treatments" | "contact" }) {
-  const home = isComingSoon ? [] : [{ href: "/#visit-steps", label: "Your visit" }];
+export function SiteHeader({ current }: { current?: "blog" | "treatments" | "contact" | "locations" | "doctors" | "about" | "book" }) {
   const links = [
     { href: "/treatments", label: "Treatments", key: "treatments" },
-    ...home,
+    { href: "/locations", label: "Locations", key: "locations" },
+    { href: "/doctors", label: "Doctors", key: "doctors" },
+    { href: "/about", label: "About", key: "about" },
     { href: "/blogs", label: "Blog", key: "blog" },
     { href: "/contact", label: "Contact", key: "contact" },
   ];
@@ -21,7 +21,7 @@ export function SiteHeader({ current }: { current?: "blog" | "treatments" | "con
               <li key={l.href}><a href={l.href} aria-current={"key" in l && l.key === current ? "page" : undefined}>{l.label}</a></li>
             ))}
           </ul>
-          <a className="btn btn-primary" href={isComingSoon ? "/#notify" : "/#book"}>{isComingSoon ? "Get notified" : "Book a visit"}</a>
+          <a className="btn btn-primary" href="/book">Book a visit</a>
         </nav>
       </header>
     </>

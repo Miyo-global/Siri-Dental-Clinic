@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!c) return {};
   return buildMetadata({
     title: c.seoTitle || `${c.name}: dental guides`,
-    description: c.metaDescription || c.description || `${c.name} articles from Siri Dental in Hyderabad.`,
+    description: c.metaDescription || c.description || `${c.name} articles from Siri Dental across Andhra Pradesh and Telangana.`,
     path: `/blogs/category/${c.slug}`,
   });
 }

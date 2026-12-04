@@ -1,6 +1,6 @@
 import { BlogShell } from "@/components/BlogShell";
 
-export const metadata = { title: { absolute: "Page not found | Siri Dental, Hyderabad" }, robots: { index: false, follow: true } };
+export const metadata = { title: { absolute: "Page not found | Siri Dental" }, robots: { index: false, follow: true } };
 
 export default function NotFound() {
   return (

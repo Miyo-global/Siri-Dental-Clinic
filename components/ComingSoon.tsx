@@ -16,7 +16,7 @@ export function ComingSoon() {
           <nav aria-label="Main"><a href="/blogs">Read our blog</a></nav>
         </header>
         <main id="main" className={styles.main}>
-          <p className="eyebrow">Siri Dental &middot; Hyderabad</p>
+          <p className="eyebrow">Siri Dental &middot; Andhra Pradesh and Telangana</p>
           <h1 className={styles.h1}>A calmer dental clinic is almost here.</h1>
           <p className={styles.lede}>No rush, no surprises, and every step explained before we begin. We are getting the rooms ready. Leave your email and we will tell you the day we open.</p>
           <div id="notify"><NotifyForm /></div>

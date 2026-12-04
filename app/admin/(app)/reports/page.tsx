@@ -44,7 +44,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       <PageHead eyebrow="Growth" title="Reports" sub={`Last ${days} days. ${total} leads.`}
         actions={<nav className="row" aria-label="Range">{Object.keys(RANGES).map((k) => (
           <a key={k} className={`btn sm ${String(days) === k ? "primary" : ""}`} aria-current={String(days) === k ? "page" : undefined} href={`/admin/reports?days=${k}`}>{k} days</a>
-        ))}</nav>} />
+        ))}<a className="btn sm ghost" href={`/admin/reports/export?days=${days}&format=csv`} download>CSV</a><a className="btn sm ghost" href={`/admin/reports/export?days=${days}&format=xlsx`} download>Excel</a></nav>} />
       <div className="grid-2">
         <section className="card">
           <h2>Leads by source</h2>
