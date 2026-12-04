@@ -1,7 +1,7 @@
 import { asc, like, not, and } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { allowedEmails } from "@/lib/auth";
-import { can } from "@/lib/permissions";
+import { can, ROLES, ROLE_LABEL } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
 import { formatIstDate } from "@/lib/admin/ist";
 import { deleteSetting, inviteUser, revokeInvite, saveSetting, setUserActive, setUserRole } from "../../_actions/admin";
@@ -9,9 +9,8 @@ import { ActionForm } from "../../_components/ActionForm";
 import { Denied, PageHead, Pill } from "../../_components/ui";
 
 export const metadata = { title: "Settings", robots: { index: false, follow: false } };
-const ROLES = ["writer", "reviewer", "editor", "admin"] as const;
 const RoleSelect = ({ v }: { v?: string }) => (
-  <select name="role" defaultValue={v || "writer"} aria-label="Role">{ROLES.map((r) => <option key={r} value={r}>{r[0].toUpperCase() + r.slice(1)}</option>)}</select>
+  <select name="role" defaultValue={v || "writer"} aria-label="Role">{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
 );
 
 export default async function Settings() {

@@ -8,9 +8,9 @@ import { audit } from "@/lib/audit";
 import { allowedEmails, auth, getStaff } from "@/lib/auth";
 import { rateLimit } from "@/lib/ratelimit";
 import { act, formObj, UserError, type Result } from "@/lib/admin/guard";
+import { ROLES } from "@/lib/permissions";
 
 const { settings, user, session } = schema;
-const ROLES = ["writer", "reviewer", "editor", "admin"] as const;
 const RESERVED = /^(invite:|views:)/;
 
 export async function saveSetting(fd: FormData) {
@@ -120,7 +120,7 @@ export async function setupAccount(fd: FormData): Promise<Result> {
     const [{ n }] = await db().select({ n: sql<number>`count(*)::int` }).from(user);
     const [invite] = await db().select().from(settings).where(eq(settings.key, `invite:${d.email}`));
     if (n > 0 && !invite) return generic;
-    const role = n === 0 ? "admin" : ((invite?.value as { role?: (typeof ROLES)[number] })?.role ?? "writer");
+    const role = n === 0 ? "owner" : ((invite?.value as { role?: (typeof ROLES)[number] })?.role ?? "writer");
     await auth().api.signUpEmail({ body: { email: d.email, password: d.password, name: d.name } });
     const [created] = await db().update(user).set({ role: ROLES.includes(role) ? role : "writer", updatedAt: new Date() })
       .where(eq(user.email, d.email)).returning({ id: user.id });
