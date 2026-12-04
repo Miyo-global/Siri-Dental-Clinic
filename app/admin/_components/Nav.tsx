@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useState } from "react";
 
 export type NavItem = { href: string; label: string; badge?: number; group?: string; soon?: boolean };
 
@@ -36,11 +36,11 @@ export function Nav({ items }: { items: NavItem[] }) {
 /** Sidebar on desktop; a collapsed "Menu" on phones and tablets that closes again after each page change. */
 export function SideMenu({ items }: { items: NavItem[] }) {
   const path = usePathname();
-  const [show, setShow] = useState(false);
-  useEffect(() => setShow(false), [path]);
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const show = openOn === path;
   return (
     <details className={show ? "side-menu show" : "side-menu"} open>
-      <summary aria-expanded={show} onClick={(e) => { e.preventDefault(); setShow((v) => !v); }}>Menu</summary>
+      <summary aria-expanded={show} onClick={(e) => { e.preventDefault(); setOpenOn(show ? null : path); }}>Menu</summary>
       <Nav items={items} />
     </details>
   );
