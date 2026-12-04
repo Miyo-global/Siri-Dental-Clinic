@@ -22,7 +22,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   const items: (NavItem & { show: boolean })[] = [
     { href: "/admin", label: "Overview", show: true },
     { href: "/admin/patients", label: "Patients", group: C, show: can(s.role, "patients.view") },
-    { href: "/admin/appointments", label: "Appointments", group: C, soon: true, show: can(s.role, "crm.view") },
+    { href: "/admin/appointments", label: "Calendar", group: C, soon: true, show: can(s.role, "crm.view") },
     { href: "/admin/invoices", label: "Invoices", group: C, show: can(s.role, "invoices.view") },
     { href: "/admin/leads", label: "Leads", badge: fresh.n, group: G, show: can(s.role, "leads.view") },
     { href: "/admin/inbox", label: "Inbox", group: G, show: can(s.role, "inbox.use") },

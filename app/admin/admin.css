@@ -431,3 +431,6 @@
 .adm table.matrix .no { color: var(--t3); }
 .adm .btn.is-soon { opacity: 0.7; border-style: dashed; }
 .adm .soon-tag { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); margin-left: 4px; }
+.adm nav.tabs { width: fit-content; max-width: 100%; overflow-x: auto; }
+.adm nav.tabs a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 8px; font: 600 13px/1 var(--fb); color: var(--t2); text-decoration: none; white-space: nowrap; }
+.adm nav.tabs a[aria-current="page"] { background: var(--field); color: var(--deep); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
