@@ -10,14 +10,15 @@ export const metadata = { title: "Reports", robots: { index: false, follow: fals
 const { leads, invoices, payments } = schema;
 
 const RANGES = { "30": 30, "90": 90, "365": 365 } as const;
+const since = (days: number) => new Date(Date.now() - days * 86400000);
 
 export default async function Reports({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const s = await requireStaff();
   if (!can(s.role, "reports.view")) return <Denied what="reports" />;
   const { days: d } = await searchParams;
   const days = RANGES[(d ?? "90") as keyof typeof RANGES] ?? 90;
-  const from = new Date(Date.now() - days * 86400000);
-  const inRange = and(gte(leads.createdAt, from), lt(leads.createdAt, new Date()));
+  const from = since(days);
+  const inRange = and(gte(leads.createdAt, from), lt(leads.createdAt, since(0)));
   const money = can(s.role, "invoices.view");
   const [bySource, byStage, byCampaign, revenue, invStatus] = await Promise.all([
     db().select({

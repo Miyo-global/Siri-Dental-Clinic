@@ -51,7 +51,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
         </Link>
         <details className="side-menu" open>
           <summary>Menu</summary>
-          <Nav items={items.filter((i) => i.show).map(({ show: _s, ...i }) => i)} />
+          <Nav items={items.filter((i) => i.show)} />
         </details>
       </aside>
       <div className="frame">

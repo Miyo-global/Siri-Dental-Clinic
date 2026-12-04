@@ -15,7 +15,7 @@ describe("coming soon routing", () => {
     for (const p of ["/", "/blogs", "/blogs/x", "/blogs/category/treatments", "/privacy", "/sitemap.xml", "/robots.txt", "/blogs/rss.xml"]) expect(isLiveInComingSoon(p)).toBe(true);
   });
   it("sends other routes home", () => {
-    for (const p of ["/treatments", "/about", "/blogsx"]) expect(isLiveInComingSoon(p)).toBe(false);
+    for (const p of ["/pricing", "/about", "/blogsx"]) expect(isLiveInComingSoon(p)).toBe(false);
   });
 });
 
