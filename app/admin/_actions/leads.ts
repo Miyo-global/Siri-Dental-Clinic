@@ -1,0 +1,128 @@
+"use server";
+
+import { after } from "next/server";
+import { eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema } from "@/lib/db";
+import { audit } from "@/lib/audit";
+import { act, formObj, UserError } from "@/lib/admin/guard";
+import { emit } from "@/lib/crm/events";
+import { intakeLead, leadInputSchema } from "@/lib/crm/leads";
+import { LEAD_STAGES, toPaise } from "@/lib/crm/format";
+import { can } from "@/lib/permissions";
+
+const { leads, patients, messages, user } = schema;
+const STAGE_IDS = LEAD_STAGES.map((s) => s.id) as [string, ...string[]];
+const id = z.coerce.number().int().positive();
+
+async function leadWorker(userId: string) {
+  const [u] = await db().select({ id: user.id, role: user.role, active: user.active }).from(user).where(eq(user.id, userId));
+  if (!u || !u.active || !can(u.role, "leads.edit")) throw new UserError("Pick a staff member who works on leads.");
+  return u.id;
+}
+
+async function getLead(leadId: number) {
+  const [l] = await db().select().from(leads).where(eq(leads.id, leadId));
+  if (!l) throw new UserError("This lead no longer exists.");
+  return l;
+}
+
+export async function createLead(fd: FormData) {
+  return act<{ leadId: number; created: boolean }>("leads.edit", async (s) => {
+    const assign = String(fd.get("assignedTo") || "");
+    const assignTo = assign ? await leadWorker(assign) : null;
+    const r = await intakeLead(leadInputSchema.parse(formObj(fd)), { actor: s });
+    if (r.created && assignTo) await db().update(leads).set({ assignedTo: assignTo }).where(eq(leads.id, r.leadId));
+    return r;
+  });
+}
+
+export async function updateLead(fd: FormData) {
+  return act("leads.edit", async (s) => {
+    const o = formObj(fd);
+    const leadId = id.parse(o.id);
+    const d = leadInputSchema.parse(o);
+    const value = toPaise(String(o.value ?? ""));
+    if (Number.isNaN(value) || value < 0) throw new UserError("Enter the value in rupees, for example 25000.");
+    await getLead(leadId);
+    await db().update(leads).set({ name: d.name, phone: d.phone, email: d.email, source: d.source, service: d.service, valuePaise: value, updatedAt: new Date() }).where(eq(leads.id, leadId));
+    await audit(s, "lead.update", "lead", leadId, { source: d.source, valuePaise: value });
+    after(() => emit("lead.updated", { id: leadId, name: d.name, phone: d.phone, email: d.email, source: d.source }));
+  });
+}
+
+export async function setStage(fd: FormData) {
+  return act("leads.edit", async (s) => {
+    const d = z.object({ id, stage: z.enum(STAGE_IDS), lostReason: z.string().trim().max(300).optional() }).parse(formObj(fd));
+    const l = await getLead(d.id);
+    if (d.stage === "lost" && !d.lostReason && !l.lostReason) throw new UserError("Add a reason when marking a lead as lost. Open the lead to add one.");
+    if (l.stage === d.stage && !(d.stage === "lost" && d.lostReason)) return;
+    await db().update(leads).set({
+      stage: d.stage as "new", updatedAt: new Date(),
+      lostReason: d.stage === "lost" ? d.lostReason || l.lostReason : null,
+    }).where(eq(leads.id, d.id));
+    await audit(s, "lead.stage", "lead", d.id, { from: l.stage, to: d.stage, lostReason: d.lostReason });
+    if (l.stage !== d.stage) after(() => emit("lead.stage_changed", { id: d.id, name: l.name, from: l.stage, to: d.stage }));
+  });
+}
+
+export async function assignLead(fd: FormData) {
+  return act("leads.edit", async (s) => {
+    const d = z.object({ id, userId: z.string().max(100).optional() }).parse(formObj(fd));
+    await getLead(d.id);
+    const to = d.userId ? await leadWorker(d.userId) : null;
+    await db().update(leads).set({ assignedTo: to, updatedAt: new Date() }).where(eq(leads.id, d.id));
+    await audit(s, "lead.assign", "lead", d.id, { to });
+    after(() => emit("lead.updated", { id: d.id, assignedTo: to }));
+  });
+}
+
+export async function addLeadNote(fd: FormData) {
+  return act("leads.edit", async (s) => {
+    const d = z.object({ id, body: z.string().trim().min(1, "Write a note first.").max(4000) }).parse(formObj(fd));
+    await getLead(d.id);
+    await db().insert(messages).values({ leadId: d.id, channel: "note", direction: "out", body: d.body, status: "logged", authorUserId: s.userId });
+    await db().update(leads).set({ lastContactAt: new Date(), updatedAt: new Date() }).where(eq(leads.id, d.id));
+    await audit(s, "lead.note", "lead", d.id);
+  });
+}
+
+const pgCode = (e: unknown) => (e as { code?: string; cause?: { code?: string } })?.code ?? (e as { cause?: { code?: string } })?.cause?.code;
+
+export async function convertLead(fd: FormData) {
+  return act<{ patientId: number }>("leads.edit", async (s) => {
+    const leadId = id.parse(fd.get("id"));
+    const l = await getLead(leadId);
+    let patientId = l.patientId;
+    let createdPatient = false;
+    if (!patientId && l.phone) {
+      const [p] = await db().select({ id: patients.id }).from(patients).where(eq(patients.phone, l.phone)).limit(1);
+      patientId = p?.id ?? null;
+    }
+    if (!patientId) {
+      for (let attempt = 0; attempt < 2 && !patientId; attempt++) {
+        const [{ next }] = await db().select({ next: sql<number>`coalesce(max(${patients.id}), 0)::int + 1 + ${attempt}` }).from(patients);
+        try {
+          const [p] = await db().insert(patients).values({
+            code: `SD-${String(next).padStart(5, "0")}`, name: l.name, phone: l.phone, email: l.email, source: l.source, createdBy: s.userId,
+          }).returning({ id: patients.id });
+          patientId = p.id;
+          createdPatient = true;
+        } catch (e) {
+          if (pgCode(e) !== "23505" || attempt === 1) throw e;
+        }
+      }
+    }
+    if (!patientId) throw new UserError("Could not create the patient. Please try again.");
+    await db().update(leads).set({ stage: "won", patientId, lostReason: null, updatedAt: new Date() }).where(eq(leads.id, leadId));
+    await audit(s, "lead.convert", "lead", leadId, { patientId, createdPatient });
+    if (createdPatient) await audit(s, "patient.create", "patient", patientId, { fromLead: leadId });
+    const pid = patientId;
+    after(async () => {
+      if (createdPatient) await emit("patient.created", { id: pid, name: l.name, phone: l.phone, email: l.email, source: l.source, leadId });
+      if (l.stage !== "won") await emit("lead.stage_changed", { id: leadId, name: l.name, from: l.stage, to: "won" });
+      await emit("lead.converted", { id: leadId, patientId: pid, name: l.name, source: l.source });
+    });
+    return { patientId: pid };
+  });
+}

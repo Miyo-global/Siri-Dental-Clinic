@@ -33,7 +33,7 @@ export const selfUrl = (path = "/") => `${SITE_URL}${path.startsWith("/") ? path
 export function isLiveInComingSoon(pathname: string): boolean {
   if (pathname === "/") return true;
   return [
-    /^\/blogs(\/|$)/, /^\/privacy$/, /^\/terms$/, /^\/medical-disclaimer$/,
+    /^\/blogs(\/|$)/, /^\/privacy$/, /^\/terms$/, /^\/medical-disclaimer$/, /^\/treatments$/, /^\/contact$/,
     /^\/sitemap\.xml$/, /^\/robots\.txt$/, /^\/rss\.xml$/, /^\/manifest\.webmanifest$/,
     /^\/(icon|apple-icon|favicon|opengraph-image)/, /^\/api\//, /^\/_next\//, /^\/assets\//,
   ].some((r) => r.test(pathname));

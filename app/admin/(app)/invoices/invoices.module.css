@@ -1,0 +1,21 @@
+.items select, .items input { width: 100%; min-width: 0; }
+.items td:nth-child(1) { min-width: 160px; }
+.items td:nth-child(2) { min-width: 220px; }
+.n { text-align: right; font-variant-numeric: tabular-nums; max-width: 120px; }
+
+.doc { display: grid; gap: 24px; }
+.head { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+.clinic { margin: 0; font-size: 24px; color: var(--accent); }
+.muted { color: var(--t2); margin: 2px 0; }
+.meta { display: grid; grid-template-columns: auto auto; gap: 4px 16px; margin: 0; text-align: right; }
+.meta dt { color: var(--t2); }
+.meta dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.words { color: var(--t2); font-style: italic; margin: 0; }
+.footer { text-align: center; color: var(--t3); font-size: 13px; border-top: 1px solid var(--line); padding-top: 12px; margin: 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolbar > * { min-height: 44px; }
+
+@media print {
+  .doc { gap: 16px; }
+  .clinic { color: #000; }
+}

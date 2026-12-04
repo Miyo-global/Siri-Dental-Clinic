@@ -12,6 +12,8 @@ export function SiteFooter() {
         </address>
         <nav aria-label="Footer">
           <ul>
+            <li><a href="/treatments">Treatments</a></li>
+            <li><a href="/contact">Contact</a></li>
             <li><a href="/blogs">Blog</a></li>
             <li><a href="/privacy">Privacy</a></li>
             <li><a href="/terms">Terms</a></li>

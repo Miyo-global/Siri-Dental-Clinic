@@ -2,7 +2,7 @@ import {
   bigint, pgTable, text, integer, boolean, timestamp, jsonb, primaryKey, uniqueIndex, index, pgEnum, serial,
 } from "drizzle-orm/pg-core";
 
-export const roleEnum = pgEnum("role", ["writer", "reviewer", "editor", "admin"]);
+export const roleEnum = pgEnum("role", ["writer", "reviewer", "editor", "admin", "owner", "receptionist", "doctor", "marketing"]);
 export const postStatusEnum = pgEnum("post_status", [
   "draft", "in_review", "approved", "scheduled", "published", "archived",
 ]);
@@ -247,3 +247,202 @@ export const rateLimits = pgTable("rate_limits", {
   count: integer("count").notNull().default(0),
   windowStart: timestamp("window_start").notNull().defaultNow(),
 });
+
+/* ------------------------------------------------------------------ CRM */
+
+export const leadStageEnum = pgEnum("lead_stage", ["new", "contacted", "qualified", "booked", "won", "lost"]);
+export const invoiceStatusEnum = pgEnum("invoice_status", ["draft", "issued", "partially_paid", "paid", "void"]);
+export const planStatusEnum = pgEnum("plan_status", ["proposed", "accepted", "in_progress", "done", "cancelled"]);
+
+export type Utm = { source?: string; medium?: string; campaign?: string; term?: string; content?: string; gclid?: string; fbclid?: string; landing?: string; referrer?: string };
+export type InvoiceItem = { description: string; qty: number; unitPaise: number; discountPaise?: number; gstRate?: number; treatmentId?: number };
+
+export const doctors = pgTable("doctors", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  specialty: text("specialty"),
+  registrationNo: text("registration_no"),
+  userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+  nameConfirmed: boolean("name_confirmed").notNull().default(false),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const treatments = pgTable("treatments", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  category: text("category").notNull(),
+  pricePaise: integer("price_paise").notNull().default(0),
+  gstRate: integer("gst_rate").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+  sort: integer("sort").notNull().default(0),
+});
+
+export const patients = pgTable("patients", {
+  id: serial("id").primaryKey(),
+  code: text("code").notNull().unique(),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  email: text("email"),
+  dob: text("dob"),
+  gender: text("gender"),
+  address: text("address"),
+  allergies: text("allergies"),
+  medicalNotes: text("medical_notes"),
+  doctorId: integer("doctor_id").references(() => doctors.id, { onDelete: "set null" }),
+  source: text("source"),
+  referredBy: text("referred_by"),
+  tags: jsonb("tags").$type<string[]>().notNull().default([]),
+  whatsappConsent: boolean("whatsapp_consent").notNull().default(false),
+  status: text("status").notNull().default("active"),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("patients_phone_idx").on(t.phone), index("patients_name_idx").on(t.name)]);
+
+export const patientNotes = pgTable("patient_notes", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull().default("clinical"),
+  body: text("body").notNull(),
+  teeth: text("teeth"),
+  authorUserId: text("author_user_id").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("patient_notes_patient_idx").on(t.patientId)]);
+
+export const planItems = pgTable("plan_items", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  treatmentId: integer("treatment_id").references(() => treatments.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  tooth: text("tooth"),
+  doctorId: integer("doctor_id").references(() => doctors.id, { onDelete: "set null" }),
+  status: planStatusEnum("status").notNull().default("proposed"),
+  pricePaise: integer("price_paise").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("plan_items_patient_idx").on(t.patientId)]);
+
+export const leads = pgTable("leads", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  email: text("email"),
+  source: text("source").notNull().default("website"),
+  utm: jsonb("utm").$type<Utm>().notNull().default({}),
+  service: text("service"),
+  message: text("message"),
+  stage: leadStageEnum("stage").notNull().default("new"),
+  assignedTo: text("assigned_to").references(() => user.id, { onDelete: "set null" }),
+  patientId: integer("patient_id").references(() => patients.id, { onDelete: "set null" }),
+  lostReason: text("lost_reason"),
+  valuePaise: integer("value_paise").notNull().default(0),
+  touches: integer("touches").notNull().default(1),
+  lastContactAt: timestamp("last_contact_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("leads_stage_idx").on(t.stage), index("leads_phone_idx").on(t.phone), index("leads_created_idx").on(t.createdAt)]);
+
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  leadId: integer("lead_id").references(() => leads.id, { onDelete: "cascade" }),
+  patientId: integer("patient_id").references(() => patients.id, { onDelete: "cascade" }),
+  channel: text("channel").notNull(),
+  direction: text("direction").notNull(),
+  body: text("body").notNull(),
+  status: text("status").notNull().default("logged"),
+  externalId: text("external_id"),
+  authorUserId: text("author_user_id").references(() => user.id, { onDelete: "set null" }),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("messages_lead_idx").on(t.leadId), index("messages_patient_idx").on(t.patientId), uniqueIndex("messages_external_idx").on(t.channel, t.externalId)]);
+
+export const invoices = pgTable("invoices", {
+  id: serial("id").primaryKey(),
+  number: text("number").notNull().unique(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "restrict" }),
+  issueDate: text("issue_date").notNull(),
+  dueDate: text("due_date"),
+  status: invoiceStatusEnum("status").notNull().default("draft"),
+  items: jsonb("items").$type<InvoiceItem[]>().notNull().default([]),
+  subtotalPaise: integer("subtotal_paise").notNull().default(0),
+  discountPaise: integer("discount_paise").notNull().default(0),
+  taxPaise: integer("tax_paise").notNull().default(0),
+  totalPaise: integer("total_paise").notNull().default(0),
+  paidPaise: integer("paid_paise").notNull().default(0),
+  notes: text("notes"),
+  shareToken: text("share_token").unique(),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("invoices_patient_idx").on(t.patientId), index("invoices_status_idx").on(t.status)]);
+
+export const payments = pgTable("payments", {
+  id: serial("id").primaryKey(),
+  invoiceId: integer("invoice_id").notNull().references(() => invoices.id, { onDelete: "cascade" }),
+  amountPaise: integer("amount_paise").notNull(),
+  method: text("method").notNull(),
+  reference: text("reference"),
+  paidAt: timestamp("paid_at", { withTimezone: true }).notNull().defaultNow(),
+  recordedBy: text("recorded_by").references(() => user.id, { onDelete: "set null" }),
+}, (t) => [uniqueIndex("payments_ref_idx").on(t.method, t.reference)]);
+
+export const webhookEndpoints = pgTable("webhook_endpoints", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  secret: text("secret").notNull(),
+  events: jsonb("events").$type<string[]>().notNull().default([]),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const webhookDeliveries = pgTable("webhook_deliveries", {
+  id: serial("id").primaryKey(),
+  endpointId: integer("endpoint_id").references(() => webhookEndpoints.id, { onDelete: "cascade" }),
+  direction: text("direction").notNull().default("out"),
+  provider: text("provider"),
+  event: text("event").notNull(),
+  payload: jsonb("payload"),
+  status: text("status").notNull(),
+  responseCode: integer("response_code"),
+  error: text("error"),
+  attempts: integer("attempts").notNull().default(1),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("webhook_deliveries_created_idx").on(t.createdAt)]);
+
+export type AutomationCondition = { field: string; op: "eq" | "neq" | "contains" | "in"; value: string };
+export type AutomationAction =
+  | { type: "assign"; userId: string }
+  | { type: "set_stage"; stage: string }
+  | { type: "add_tag"; tag: string }
+  | { type: "send_whatsapp"; template: string }
+  | { type: "send_email"; subject: string; body: string }
+  | { type: "send_sms"; body: string }
+  | { type: "notify_staff"; message: string }
+  | { type: "webhook"; url: string };
+
+export const automations = pgTable("automations", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  trigger: text("trigger").notNull(),
+  conditions: jsonb("conditions").$type<AutomationCondition[]>().notNull().default([]),
+  actions: jsonb("actions").$type<AutomationAction[]>().notNull().default([]),
+  active: boolean("active").notNull().default(true),
+  runCount: integer("run_count").notNull().default(0),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const automationRuns = pgTable("automation_runs", {
+  id: serial("id").primaryKey(),
+  automationId: integer("automation_id").notNull().references(() => automations.id, { onDelete: "cascade" }),
+  event: text("event").notNull(),
+  entityId: text("entity_id"),
+  status: text("status").notNull(),
+  log: jsonb("log").$type<{ action: string; result: string; detail?: string }[]>().notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("automation_runs_created_idx").on(t.createdAt)]);

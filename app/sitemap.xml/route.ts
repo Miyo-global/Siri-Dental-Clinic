@@ -13,6 +13,8 @@ export async function GET() {
   const entries: { loc: string; lastmod: Date; image?: string | null }[] = [
     { loc: u("/"), lastmod: d.latest || now },
     { loc: u("/blogs"), lastmod: d.latest || now },
+    { loc: u("/treatments"), lastmod: new Date("2026-12-04") },
+    { loc: u("/contact"), lastmod: new Date("2026-12-04") },
     ...d.posts.map((p) => ({ loc: u(`/blogs/${p.slug}`), lastmod: p.updatedAt, image: p.coverImage })),
     ...d.categories.map((c) => ({ loc: u(`/blogs/category/${c.slug}`), lastmod: c.lastmod })),
     ...d.tags.map((t) => ({ loc: u(`/blogs/tag/${t.slug}`), lastmod: t.lastmod })),

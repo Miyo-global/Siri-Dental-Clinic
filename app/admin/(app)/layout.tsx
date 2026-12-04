@@ -1,31 +1,45 @@
 import Link from "next/link";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { can } from "@/lib/permissions";
+import { can, ROLE_LABEL, usesBlog } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
 import { Nav, type NavItem } from "../_components/Nav";
 import { SignOut } from "../_components/SignOut";
 import { MfaBanner } from "../_components/MfaBanner";
-
-const ROLE_LABEL = { writer: "Writer", reviewer: "Reviewer", editor: "Editor", admin: "Admin" } as const;
+import { ThemeToggle } from "../_components/ThemeToggle";
 
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
   const s = await requireStaff();
-  const [{ n }] = await db().select({ n: sql<number>`count(*)::int` }).from(schema.posts).where(eq(schema.posts.status, "in_review"));
+  const blog = usesBlog(s.role);
+  const [[review], [fresh]] = await Promise.all([
+    blog ? db().select({ n: sql<number>`count(*)::int` }).from(schema.posts).where(eq(schema.posts.status, "in_review")) : Promise.resolve([{ n: 0 }]),
+    can(s.role, "leads.view") ? db().select({ n: sql<number>`count(*)::int` }).from(schema.leads).where(and(eq(schema.leads.stage, "new"))) : Promise.resolve([{ n: 0 }]),
+  ]);
+  const C = "Clinic", G = "Growth", B = "Blog", A = "Admin";
   const items: (NavItem & { show: boolean })[] = [
     { href: "/admin", label: "Overview", show: true },
-    { href: "/admin/posts", label: "Posts", show: true },
-    { href: "/admin/workflow", label: "Workflow", show: true },
-    { href: "/admin/review", label: "Review queue", badge: n, show: can(s.role, "post.review") },
-    { href: "/admin/calendar", label: "Calendar", show: true },
-    { href: "/admin/media", label: "Media", show: true },
-    { href: "/admin/categories", label: "Categories", show: true },
-    { href: "/admin/tags", label: "Tags", show: true },
-    { href: "/admin/authors", label: "Authors", show: true },
-    { href: "/admin/redirects", label: "Redirects", show: can(s.role, "redirects.manage") },
-    { href: "/admin/feedback", label: "Feedback", show: can(s.role, "feedback.view") },
-    { href: "/admin/audit", label: "Audit log", show: can(s.role, "audit.view") },
-    { href: "/admin/settings", label: "Settings", show: can(s.role, "settings.manage") },
+    { href: "/admin/patients", label: "Patients", group: C, show: can(s.role, "patients.view") },
+    { href: "/admin/appointments", label: "Appointments", group: C, soon: true, show: can(s.role, "crm.view") },
+    { href: "/admin/invoices", label: "Invoices", group: C, show: can(s.role, "invoices.view") },
+    { href: "/admin/leads", label: "Leads", badge: fresh.n, group: G, show: can(s.role, "leads.view") },
+    { href: "/admin/inbox", label: "Inbox", group: G, show: can(s.role, "inbox.use") },
+    { href: "/admin/automations", label: "Automations", group: G, show: can(s.role, "automations.manage") },
+    { href: "/admin/reports", label: "Reports", group: G, show: can(s.role, "reports.view") },
+    { href: "/admin/posts", label: "Posts", group: B, show: blog },
+    { href: "/admin/workflow", label: "Workflow", group: B, show: blog },
+    { href: "/admin/review", label: "Review queue", badge: review.n, group: B, show: can(s.role, "post.review") },
+    { href: "/admin/calendar", label: "Calendar", group: B, show: blog },
+    { href: "/admin/media", label: "Media", group: B, show: blog },
+    { href: "/admin/categories", label: "Categories", group: B, show: blog },
+    { href: "/admin/tags", label: "Tags", group: B, show: blog },
+    { href: "/admin/authors", label: "Authors", group: B, show: blog },
+    { href: "/admin/redirects", label: "Redirects", group: B, show: can(s.role, "redirects.manage") },
+    { href: "/admin/feedback", label: "Feedback", group: B, show: can(s.role, "feedback.view") },
+    { href: "/admin/connectors", label: "Connectors", group: A, show: can(s.role, "connectors.manage") },
+    { href: "/admin/webhooks", label: "Webhooks", group: A, show: can(s.role, "webhooks.manage") },
+    { href: "/admin/clinic", label: "Clinic setup", group: A, show: can(s.role, "crm.settings") },
+    { href: "/admin/audit", label: "Audit log", group: A, show: can(s.role, "audit.view") },
+    { href: "/admin/settings", label: "Users and site", group: A, show: can(s.role, "settings.manage") },
   ];
   return (
     <div className="shell">
@@ -33,16 +47,19 @@ export default async function ShellLayout({ children }: { children: React.ReactN
       <aside className="side">
         <Link href="/admin" className="brand">
           <span className="brand-mark" aria-hidden>S</span>
-          <span><strong>Siri Dental</strong><small>Blog studio</small></span>
+          <span><strong>Siri Dental</strong><small>Clinic CRM</small></span>
         </Link>
         <details className="side-menu" open>
           <summary>Menu</summary>
-          <Nav items={items.filter((i) => i.show).map(({ show: _s, ...i }) => i)} />
+          <Nav items={items.filter((i) => i.show)} />
         </details>
       </aside>
       <div className="frame">
         <header className="top">
-          <Link href="/admin/posts/new" className="btn primary sm">New post</Link>
+          {can(s.role, "leads.edit") ? <Link href="/admin/leads/new" className="btn primary sm">New lead</Link>
+            : can(s.role, "patients.edit") ? <Link href="/admin/patients/new" className="btn primary sm">New patient</Link>
+            : blog ? <Link href="/admin/posts/new" className="btn primary sm">New post</Link> : <span />}
+          <ThemeToggle />
           <div className="who">
             <span className="who-name">{s.name}</span>
             <span className="who-role">{ROLE_LABEL[s.role]}</span>

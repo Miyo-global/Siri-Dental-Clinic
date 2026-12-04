@@ -1,12 +1,14 @@
 import { LogoMark } from "./Logo";
 import { isComingSoon } from "@/lib/site";
 
-export function SiteHeader({ current }: { current?: "blog" }) {
-  const home = isComingSoon ? [] : [
-    { href: "/#treatments", label: "Treatments" },
-    { href: "/#visit-steps", label: "Your visit" },
+export function SiteHeader({ current }: { current?: "blog" | "treatments" | "contact" }) {
+  const home = isComingSoon ? [] : [{ href: "/#visit-steps", label: "Your visit" }];
+  const links = [
+    { href: "/treatments", label: "Treatments", key: "treatments" },
+    ...home,
+    { href: "/blogs", label: "Blog", key: "blog" },
+    { href: "/contact", label: "Contact", key: "contact" },
   ];
-  const links = [...home, { href: "/blogs", label: "Blog", key: "blog" }, ...(isComingSoon ? [] : [{ href: "/#visit-us", label: "Find us" }])];
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>

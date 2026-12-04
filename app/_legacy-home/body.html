@@ -151,7 +151,7 @@
       <div class="rv">
         <span class="eyebrow mono part">Book a visit</span>
         <h2 id="book-h" class="h2 part">Pick a day. We'll confirm the time.</h2>
-        <p class="lede part">Send your request and it opens WhatsApp with your message ready. Press send, and we reply with a time that suits you.</p>
+        <p class="lede part">Send your request and we will call you back with a time that suits you. Online booking is coming soon.</p>
         <div class="contact part">
           <div><span class="mono">Call or WhatsApp</span><b><a href="tel:+910000000000" id="tel">+91 00000 00000</a></b></div>
           <div><span class="mono">Hours</span><b>Mon to Sat, 10 AM to 8 PM</b></div>
@@ -171,9 +171,10 @@
           </label>
         </div>
         <label>Anything we should know? <span class="fine">(optional)</span><textarea name="note" placeholder="For example: a little nervous, prefer evenings"></textarea></label>
-        <button class="btn btn-primary" type="submit">Send on WhatsApp</button>
-        <p class="fine">Your details go only to Siri Dental, through your own WhatsApp.</p>
-        <p class="ok" role="status" id="ok">WhatsApp is opening with your message. Press send there, and we'll reply with a time.</p>
+        <input type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+        <button class="btn btn-primary" type="submit">Send request</button>
+        <p class="fine">Your details go only to Siri Dental.</p>
+        <p class="ok" role="status" id="ok" tabindex="-1"></p>
       </form>
     </div>
   </section>
