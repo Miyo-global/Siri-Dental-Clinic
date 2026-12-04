@@ -1,4 +1,6 @@
 import { getStaff } from "@/lib/auth";
+import { patientScope } from "@/lib/crm/scope";
+
 import { can } from "@/lib/permissions";
 import { audit } from "@/lib/audit";
 import { tableResponse, type Column } from "@/lib/crm/table-export";
@@ -28,7 +30,7 @@ export async function GET(req: Request) {
   if (!can(s.role, "invoices.view")) return new Response("Permission denied.", { status: 403 });
   const f = Object.fromEntries(new URL(req.url).searchParams);
   const format = f.format === "xlsx" ? "xlsx" : "csv";
-  const rows = await invoiceRows(f, 20000);
+  const rows = await invoiceRows(f, 20000, 0, patientScope(s));
   await audit(s, "invoice.export", "invoice", undefined, { filter: f, rows: rows.length, format });
   return tableResponse(rows, COLS, "invoices", format);
 }

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { can } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
+import { canSeePatient } from "@/lib/crm/scope";
+
 import { formatIst, istDayKey } from "@/lib/admin/ist";
 import { selfUrl } from "@/lib/site";
 import { rupees } from "@/lib/crm/format";
@@ -23,6 +25,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   if (!Number.isInteger(id) || id <= 0) notFound();
   const v = await loadInvoiceView(id);
   if (!v) notFound();
+  if (!(await canSeePatient(s, v.patient.id))) return <Denied what="this invoice" />;
   const canEdit = can(s.role, "invoices.edit");
   const isDraft = v.status === "draft";
   const payable = canEdit && (v.status === "issued" || v.status === "partially_paid");

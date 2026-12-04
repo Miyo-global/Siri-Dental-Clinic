@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { can, ROLE_LABEL, usesBlog } from "@/lib/permissions";
+import { AUDIT_EVERY_VIEW, can, ROLE_LABEL, usesBlog } from "@/lib/permissions";
+import { headers } from "next/headers";
+import { audit } from "@/lib/audit";
 import { requireStaff } from "@/lib/admin/guard";
 import { Nav, type NavItem } from "../_components/Nav";
 import { SignOut } from "../_components/SignOut";
@@ -10,6 +12,7 @@ import { IdleLock } from "../_components/IdleLock";
 
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
   const s = await requireStaff();
+  if (AUDIT_EVERY_VIEW.includes(s.role)) await audit(s, "support.page_view", "page", (await headers()).get("x-adm-path") ?? "/admin");
   const blog = usesBlog(s.role);
   const [[review], [fresh]] = await Promise.all([
     blog ? db().select({ n: sql<number>`count(*)::int` }).from(schema.posts).where(eq(schema.posts.status, "in_review")) : Promise.resolve([{ n: 0 }]),

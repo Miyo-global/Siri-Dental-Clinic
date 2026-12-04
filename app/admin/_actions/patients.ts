@@ -9,6 +9,8 @@ import { emit } from "@/lib/crm/events";
 import { normalizePhone, SOURCE_IDS, toPaise } from "@/lib/crm/format";
 import { NOTE_KINDS, parseTags, parseTeeth, patientCode, PLAN_STATUS_IDS } from "@/lib/crm/patient-utils";
 import { act, formObj, UserError } from "@/lib/admin/guard";
+import { canSeePatient } from "@/lib/crm/scope";
+import type { StaffSession } from "@/lib/auth";
 
 const { patients, patientNotes, planItems, treatments, doctors } = schema;
 
@@ -46,6 +48,14 @@ async function nextCode() {
   return patientCode(n + 1);
 }
 
+async function guardPatient(s: StaffSession, patientId: number) {
+  if (!(await canSeePatient(s, patientId))) throw new UserError("You do not have access to this patient.");
+}
+async function guardPlanItem(s: StaffSession, planItemId: number) {
+  const [r] = await db().select({ p: planItems.patientId }).from(planItems).where(eq(planItems.id, planItemId));
+  if (r) await guardPatient(s, r.p);
+}
+
 export async function createPatient(fd: FormData) {
   return act("patients.edit", async (s) => {
     const d = profile.parse(formObj(fd));
@@ -72,6 +82,7 @@ export async function createPatient(fd: FormData) {
 export async function updatePatient(fd: FormData) {
   return act("patients.edit", async (s) => {
     const pid = id.parse(fd.get("id"));
+    await guardPatient(s, pid);
     const d = profile.parse(formObj(fd));
     const [row] = await db().update(patients).set({ ...d, updatedAt: new Date() }).where(eq(patients.id, pid)).returning({ id: patients.id, code: patients.code });
     if (!row) throw new UserError("That patient no longer exists.");
@@ -84,6 +95,7 @@ export async function updatePatient(fd: FormData) {
 export async function setPatientStatus(fd: FormData) {
   return act("patients.edit", async (s) => {
     const d = z.object({ id, status: z.enum(["active", "inactive"]) }).parse(formObj(fd));
+    await guardPatient(s, d.id);
     const [row] = await db().update(patients).set({ status: d.status, updatedAt: new Date() }).where(eq(patients.id, d.id)).returning({ code: patients.code });
     if (!row) throw new UserError("That patient no longer exists.");
     await audit(s, "patient.status", "patient", d.id, { status: d.status });
@@ -99,6 +111,7 @@ export async function addNote(fd: FormData) {
       body: z.string().trim().min(1, "Write the note first.").max(5000),
       teeth: z.string().max(200).optional(),
     }).parse(formObj(fd));
+    await guardPatient(s, d.patientId);
     const teeth = parseTeeth(d.teeth).join(", ") || null;
     const [row] = await db().insert(patientNotes).values({ patientId: d.patientId, kind: d.kind, body: d.body, teeth, authorUserId: s.userId }).returning({ id: patientNotes.id });
     await audit(s, "patient.note_add", "patient", d.patientId, { noteId: row.id, kind: d.kind });
@@ -115,6 +128,7 @@ export async function addPlanItem(fd: FormData) {
       doctorId: optId,
       price: z.string().max(20).optional(),
     }).parse(formObj(fd));
+    await guardPatient(s, d.patientId);
     const [t] = d.treatmentId ? await db().select().from(treatments).where(eq(treatments.id, d.treatmentId)) : [];
     if (d.treatmentId && !t) throw new UserError("That treatment is no longer in the catalogue.");
     const title = d.title || t?.name;
@@ -135,6 +149,7 @@ export async function addPlanItem(fd: FormData) {
 export async function setPlanItemStatus(fd: FormData) {
   return act("patients.clinical", async (s) => {
     const d = z.object({ id, status: z.enum(PLAN_STATUS_IDS) }).parse(formObj(fd));
+    await guardPlanItem(s, d.id);
     const [row] = await db().update(planItems).set({ status: d.status, updatedAt: new Date() })
       .where(and(eq(planItems.id, d.id), ne(planItems.status, d.status))).returning({ patientId: planItems.patientId });
     if (row) await audit(s, "plan_item.status", "patient", row.patientId, { planItemId: d.id, status: d.status });
@@ -144,6 +159,7 @@ export async function setPlanItemStatus(fd: FormData) {
 export async function deletePlanItem(fd: FormData) {
   return act("patients.clinical", async (s) => {
     const pid = id.parse(fd.get("id"));
+    await guardPlanItem(s, pid);
     const [row] = await db().delete(planItems).where(eq(planItems.id, pid)).returning({ patientId: planItems.patientId, title: planItems.title });
     if (row) await audit(s, "plan_item.delete", "patient", row.patientId, { planItemId: pid, title: row.title });
   });

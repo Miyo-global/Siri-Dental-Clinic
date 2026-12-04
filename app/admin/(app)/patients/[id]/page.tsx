@@ -10,6 +10,8 @@ import {
   ageFromDob, FDI_LOWER, FDI_UPPER, GENDERS, NOTE_KINDS, OPEN_PLAN, openPlanTotal, parseTeeth, PLAN_STATUSES,
   planStatusLabel, RESTRICTED_NOTE_KINDS, waLink,
 } from "@/lib/crm/patient-utils";
+import { canSeePatient } from "@/lib/crm/scope";
+import { audit } from "@/lib/audit";
 import { addNote, deletePlanItem, setPlanItemStatus } from "../../../_actions/patients";
 import { ActionForm } from "../../../_components/ActionForm";
 import { SoonButton } from "../../../_components/Soon";
@@ -30,6 +32,8 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
   if (!can(s.role, "patients.view")) return <Denied what="patient records" />;
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id < 1) notFound();
+  if (!(await canSeePatient(s, id))) return <Denied what="this patient. It belongs to another doctor or branch" />;
+  await audit(s, "patient.view", "patient", id);
   const { patients, doctors, planItems, patientNotes, invoices, messages, leads, treatments, user } = schema;
 
   const [p] = await db().select({ p: patients, doctor: doctors.name }).from(patients).leftJoin(doctors, eq(doctors.id, patients.doctorId)).where(eq(patients.id, id));

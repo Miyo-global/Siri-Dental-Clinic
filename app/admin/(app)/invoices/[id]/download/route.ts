@@ -1,4 +1,6 @@
 import { getStaff } from "@/lib/auth";
+import { canSeePatient } from "@/lib/crm/scope";
+
 import { can } from "@/lib/permissions";
 import { audit } from "@/lib/audit";
 import { loadInvoiceView, renderDocx, renderImage, renderPdf } from "@/lib/crm/invoice-render";
@@ -18,7 +20,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const format = new URL(req.url).searchParams.get("format") ?? "pdf";
   if (!Number.isInteger(id) || id <= 0 || !(format in TYPES)) return new Response("Not found.", { status: 404 });
   const v = await loadInvoiceView(id);
-  if (!v) return new Response("Not found.", { status: 404 });
+  if (!v || !(await canSeePatient(s, v.patient.id))) return new Response("Not found.", { status: 404 });
   const f = format as keyof typeof TYPES;
   const body = f === "pdf" ? await renderPdf(id) : f === "docx" ? await renderDocx(id) : await renderImage(id, f);
   await audit(s, "invoice.download", "invoice", id, { format: f });
