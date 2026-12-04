@@ -13,7 +13,7 @@ One Next.js 16 App Router app (this repo), one Neon Postgres database (Drizzle O
 | Webhooks | any host | `app/api/webhooks/[provider]` | Vendors (signed) |
 | Lead intake | any host | `app/api/leads` | Site forms, chatbot, partners (signed) |
 
-- Auth: better-auth (email + password, optional TOTP), staff allow-list (`ADMIN_ALLOWED_EMAILS`). No public sign-up.
+- Auth: better-auth, email or mobile plus password, forgot password, idle lock. No two-factor (out of scope). Staff allow: an active account in the `user` table or a pending invite; `ADMIN_ALLOWED_EMAILS` is an extra allow. No public sign-up.
 - Roles: `owner`, `receptionist`, `doctor`, `marketing` are new. The blog roles (`writer`, `reviewer`, `editor`, `admin`) stay, and `admin` keeps every power `owner` has.
 - Money is stored as integer paise. Times are stored UTC and shown in IST.
 - Vendor credentials come only from env vars. A connector without its env vars shows "Not connected" and any action that needs it logs `skipped` and toasts "Coming soon".
@@ -72,7 +72,7 @@ Design base: Stitch export (teal `#0d9488`, Plus Jakarta Sans, 8px grid, 4 to 12
 
 ## 5. Webhook events (outgoing)
 
-`lead.created`, `lead.updated`, `lead.stage_changed`, `lead.converted`, `patient.created`, `patient.updated`, `invoice.issued`, `invoice.paid`, `invoice.voided`, `message.received`, `message.sent`.
+`lead.created`, `lead.updated`, `lead.stage_changed`, `patient.created`, `patient.updated`, `invoice.created`, `invoice.paid`, `invoice.overdue`, `payment.failed`, `message.received`, `message.sent`, `consent.updated`, `automation.run_finished`. No `appointment.*` events (booking is out of scope).
 
 Payload: `{ id, event, created_at, data }`. Headers: `X-Siri-Event`, `X-Siri-Delivery`, `X-Siri-Timestamp`, `X-Siri-Signature: sha256=<hex HMAC of "timestamp.body">`. Receivers reject timestamps older than 5 minutes.
 
@@ -113,3 +113,16 @@ Incoming: `POST /api/webhooks/whatsapp` (Meta signature `X-Hub-Signature-256`), 
 - Unit (vitest): permission matrix per role; lead intake validation, phone normalising, UTM parsing, dedupe key; invoice totals (discount, GST, rounding, paid and balance); webhook signature sign and verify (good, bad, stale); booking actions return the "Coming soon" message.
 - Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 - Manual on production: log in as each QA role and walk the screens.
+
+## 10. Second PR: full Streamline OS spec
+
+PR #3 (merged) shipped the first CRM slice before the full spec arrived. The full spec came after that merge, so the rest lands in a second PR from `feat/crm-full-spec`. One agent works it, no subagents.
+
+- Auth: remove two-factor everywhere, mobile or email sign-in, forgot and reset password, idle lock, DB-based staff allow.
+- Roles: add Manager, Assistant, Streamline OS support (access logged) and Patient (shell). Doctor sees only own patients. Receptionist sees no clinical notes. Marketing sees no clinical data. Checks run in server actions and route handlers.
+- Data (`drizzle/0004_streamline.sql`): `branches` (15 from siridental.com), staff phone, branch and prefs, patient branch, guardian, insurance, consent and merge link, lead branch, campaign, next follow-up, consent and first response, invoice branch and doctor, payment kind (payment, deposit, refund), templates, campaigns, tasks, doctor leave, lead stages `consultation_booked` and `visited`, append-only audit log.
+- Screens: reception day view, doctor and assistant home, calendar, walk-in, waitlist and check-in shells (Coming soon), campaigns and templates (opt-in only), staff and roles matrix, expanded settings, personal preferences, duplicate merge, canned replies and AI-assist drafts, leads dashboard.
+- Webhooks: new event list, per-clinic catch hook, replay, sample payload per event, connector toggles, Practo and Justdial "awaiting vendor access".
+- Automations: starter set (off), booking step disabled with a Coming soon toast.
+- Public site: Locations (15 branches), Doctors (from the database, no invented people), About, Book (Coming soon), real contact details.
+- QA-TEST seed data, tests, lint, typecheck, build, CLI deploy, browser check of every screen as Owner, Receptionist, Doctor and Marketing in light and dark at 1280 and 390 wide.
