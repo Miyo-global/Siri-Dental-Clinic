@@ -12,7 +12,7 @@ import {
 } from "@/lib/crm/patient-utils";
 import { canSeePatient } from "@/lib/crm/scope";
 import { audit } from "@/lib/audit";
-import { addNote, deletePlanItem, setPlanItemStatus } from "../../../_actions/patients";
+import { addNote, deletePlanItem, mergePatient, setPlanItemStatus, updatePatientExtras } from "../../../_actions/patients";
 import { ActionForm } from "../../../_components/ActionForm";
 import { SoonButton } from "../../../_components/Soon";
 import { Denied, Empty, PageHead, Pill } from "../../../_components/ui";
@@ -42,6 +42,15 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
   const clinical = can(s.role, "patients.clinical");
   const canInvoices = can(s.role, "invoices.view");
 
+  const [brs, guardian, wards, mergedTo] = await Promise.all([
+    db().select({ id: schema.branches.id, name: schema.branches.name }).from(schema.branches).orderBy(asc(schema.branches.name)),
+    pt.guardianId ? db().select({ id: patients.id, name: patients.name, code: patients.code }).from(patients).where(eq(patients.id, pt.guardianId)) : Promise.resolve([]),
+    db().select({ id: patients.id, name: patients.name, code: patients.code }).from(patients).where(eq(patients.guardianId, id)),
+    pt.mergedInto ? db().select({ id: patients.id, code: patients.code }).from(patients).where(eq(patients.id, pt.mergedInto)) : Promise.resolve([]),
+  ]);
+  const branchName = brs.find((b) => b.id === pt.branchId)?.name;
+  const c = pt.consent ?? {};
+  const canEdit = can(s.role, "patients.edit");
   const [plan, notes, invs, msgs, lds, cat, docs] = await Promise.all([
     db().select({ i: planItems, doctor: doctors.name }).from(planItems).leftJoin(doctors, eq(doctors.id, planItems.doctorId))
       .where(eq(planItems.patientId, id)).orderBy(asc(planItems.createdAt)),
@@ -100,6 +109,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
         </>
       } />
 
+      {mergedTo[0] && <p className="card notice" role="status">This record was merged into <Link href={`/admin/patients/${mergedTo[0].id}`}>{mergedTo[0].code}</Link>. New activity belongs there.</p>}
       <section className="card stack" aria-label="Patient profile">
         <div className={css.head}>
           <span className={`avatar ${css.big}`} aria-hidden>{initials(pt.name)}</span>
@@ -112,6 +122,10 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
               {pt.phone && <li><a href={waLink(pt.phone)} target="_blank" rel="noopener noreferrer">WhatsApp</a></li>}
               {pt.email && <li><a href={`mailto:${pt.email}`}>{pt.email}</a></li>}
               <li>Doctor: {p.doctor ?? "not assigned"}</li>
+              <li>Branch: {branchName ?? "not set"}</li>
+              {pt.insurer && <li>Insurance: {pt.insurer}{pt.insurancePolicy ? `, ${pt.insurancePolicy}` : ""}</li>}
+              {guardian[0] && <li>Guardian: <Link href={`/admin/patients/${guardian[0].id}`}>{guardian[0].name}</Link></li>}
+              {wards.length > 0 && <li>Guardian of: {wards.map((w, k) => <span key={w.id}>{k ? ", " : ""}<Link href={`/admin/patients/${w.id}`}>{w.name}</Link></span>)}</li>}
               {pt.source && <li>Source: {sourceLabel(pt.source)}{pt.referredBy ? `, referred by ${pt.referredBy}` : ""}</li>}
             </ul>
             <div className="alert-row">
@@ -227,6 +241,38 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
         </div>
 
         <div className="stack">
+          <section className="card stack" aria-labelledby="consent-h">
+            <h2 id="consent-h">Consent, insurance and family</h2>
+            {canEdit ? (
+              <ActionForm action={updatePatientExtras} success="Saved." label="Consent, insurance and family">
+                <input type="hidden" name="id" value={id} />
+                <fieldset className="checklist">
+                  <legend className="meta">Consent{c.updatedAt ? `, updated ${formatIst(new Date(c.updatedAt))}${c.by ? ` by ${c.by}` : ""}` : ""}</legend>
+                  {([["cTreatment", "Treatment and records", c.treatment], ["cWhatsapp", "WhatsApp messages", c.whatsapp ?? pt.whatsappConsent], ["cSms", "SMS", c.sms], ["cEmail", "Email", c.email], ["cMarketing", "Offers and campaigns", c.marketing]] as const).map(([k, l, v]) => (
+                    <label key={k} className="check"><input type="checkbox" name={k} defaultChecked={!!v} /> {l}</label>
+                  ))}
+                </fieldset>
+                <div className="form-grid">
+                  <label className="field"><span>Branch</span><select name="branchId" defaultValue={pt.branchId ?? ""}><option value="">Not set</option>{brs.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+                  <label className="field"><span>Guardian patient code</span><input name="guardianCode" maxLength={20} defaultValue={guardian[0]?.code ?? ""} placeholder="For minors, e.g. SD-000012" /></label>
+                  <label className="field"><span>Insurer</span><input name="insurer" maxLength={120} defaultValue={pt.insurer ?? ""} /></label>
+                  <label className="field"><span>Policy number</span><input name="insurancePolicy" maxLength={60} defaultValue={pt.insurancePolicy ?? ""} /></label>
+                </div>
+                <div><button className="btn">Save</button></div>
+              </ActionForm>
+            ) : (
+              <ul className="list">
+                <li>Treatment consent: {c.treatment ? "Yes" : "No"}</li><li>Marketing: {c.marketing ? "Yes" : "No"}</li>
+                <li>Insurance: {pt.insurer ?? "None"}</li>
+              </ul>
+            )}
+          </section>
+
+          <section className="card stack" aria-labelledby="img-h">
+            <div className="row between"><h2 id="img-h">X-rays and photos</h2><SoonButton what="feature" className="btn sm">Upload</SoonButton></div>
+            <p className="meta">Imaging storage is coming soon. Keep films in the practice system until then.</p>
+          </section>
+
           <section className="card stack" aria-labelledby="chart-h">
             <h2 id="chart-h">Teeth in the plan</h2>
             <div className={css.odonto} role="group" aria-label="Tooth chart, FDI numbering">
@@ -275,6 +321,18 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
               </ol>
             )}
           </section>
+
+          {can(s.role, "patients.all") && !pt.mergedInto && (
+            <section className="card stack" aria-labelledby="merge-h">
+              <h2 id="merge-h">Merge a duplicate</h2>
+              <p className="meta">Moves this record&apos;s plan, notes, invoices, messages and leads into the record you keep. This record stays, marked merged.</p>
+              <ActionForm action={mergePatient} success="Records merged." redirectTo="/admin/patients" confirm={`Merge ${pt.code} into the record you entered? This cannot be undone from the screen.`} label="Merge duplicate">
+                <input type="hidden" name="id" value={id} />
+                <label className="field"><span>Code of the record to keep</span><input name="intoCode" required maxLength={20} placeholder="SD-000001" /></label>
+                <div><button className="btn danger">Merge into that record</button></div>
+              </ActionForm>
+            </section>
+          )}
         </div>
       </div>
     </>

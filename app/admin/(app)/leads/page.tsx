@@ -47,6 +47,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     <nav className="tabs-nav" aria-label="Lead views">
       <Link href="/admin/leads?view=board" aria-current={view === "board" ? "page" : undefined}>Pipeline</Link>
       <Link href="/admin/leads?view=table" aria-current={view === "table" ? "page" : undefined}>Table</Link>
+      <Link href="/admin/leads/dashboard">Dashboard</Link>
     </nav>
   );
 

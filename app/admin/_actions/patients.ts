@@ -11,6 +11,7 @@ import { NOTE_KINDS, parseTags, parseTeeth, patientCode, PLAN_STATUS_IDS } from 
 import { act, formObj, UserError } from "@/lib/admin/guard";
 import { canSeePatient } from "@/lib/crm/scope";
 import type { StaffSession } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 
 const { patients, patientNotes, planItems, treatments, doctors } = schema;
 
@@ -162,5 +163,60 @@ export async function deletePlanItem(fd: FormData) {
     await guardPlanItem(s, pid);
     const [row] = await db().delete(planItems).where(eq(planItems.id, pid)).returning({ patientId: planItems.patientId, title: planItems.title });
     if (row) await audit(s, "plan_item.delete", "patient", row.patientId, { planItemId: pid, title: row.title });
+  });
+}
+
+const box = (fd: FormData, k: string) => fd.get(k) === "on";
+
+/** Branch, guardian, insurance and consent flags. Consent changes emit consent.updated. */
+export async function updatePatientExtras(fd: FormData) {
+  return act("patients.edit", async (s) => {
+    const d = z.object({
+      id,
+      branchId: optId,
+      guardianCode: z.string().trim().max(20).optional().transform((v) => v?.toUpperCase() || null),
+      insurer: opt(120),
+      insurancePolicy: opt(60),
+    }).parse(formObj(fd));
+    await guardPatient(s, d.id);
+    let guardianId: number | null = null;
+    if (d.guardianCode) {
+      const [g] = await db().select({ id: patients.id }).from(patients).where(eq(patients.code, d.guardianCode));
+      if (!g) throw new UserError(`No patient with code ${d.guardianCode}.`);
+      if (g.id === d.id) throw new UserError("A patient cannot be their own guardian.");
+      guardianId = g.id;
+    }
+    const [cur] = await db().select({ consent: patients.consent, code: patients.code }).from(patients).where(eq(patients.id, d.id));
+    if (!cur) throw new UserError("That patient no longer exists.");
+    const consent = { whatsapp: box(fd, "cWhatsapp"), sms: box(fd, "cSms"), email: box(fd, "cEmail"), marketing: box(fd, "cMarketing"), treatment: box(fd, "cTreatment") };
+    const old = cur.consent ?? {};
+    const changed = (Object.keys(consent) as (keyof typeof consent)[]).some((k) => !!old[k] !== consent[k]);
+    await db().update(patients).set({
+      branchId: d.branchId, guardianId, insurer: d.insurer, insurancePolicy: d.insurancePolicy, whatsappConsent: consent.whatsapp,
+      consent: changed ? { ...consent, updatedAt: new Date().toISOString(), by: s.email } : old, updatedAt: new Date(),
+    }).where(eq(patients.id, d.id));
+    await audit(s, "patient.extras", "patient", d.id, { consentChanged: changed });
+    if (changed) after(() => emit("consent.updated", { patientId: d.id, code: cur.code, consent }));
+  });
+}
+
+/** Merge a duplicate into the kept record. History moves over; the duplicate is kept, inactive, pointing at the survivor. */
+export async function mergePatient(fd: FormData) {
+  return act("patients.edit", async (s) => {
+    if (!can(s.role, "patients.all")) throw new UserError("Only reception and managers can merge records.");
+    const d = z.object({ id, intoCode: z.string().trim().min(1, "Enter the code of the record to keep.").max(20).transform((v) => v.toUpperCase()) }).parse(formObj(fd));
+    const [into] = await db().select({ id: patients.id, mergedInto: patients.mergedInto }).from(patients).where(eq(patients.code, d.intoCode));
+    if (!into) throw new UserError(`No patient with code ${d.intoCode}.`);
+    if (into.id === d.id) throw new UserError("Pick a different record to keep.");
+    if (into.mergedInto) throw new UserError("That record was itself merged. Use the record it points to.");
+    const move = { patientId: into.id };
+    await db().update(planItems).set(move).where(eq(planItems.patientId, d.id));
+    await db().update(patientNotes).set(move).where(eq(patientNotes.patientId, d.id));
+    await db().update(schema.invoices).set(move).where(eq(schema.invoices.patientId, d.id));
+    await db().update(schema.messages).set(move).where(eq(schema.messages.patientId, d.id));
+    await db().update(schema.leads).set(move).where(eq(schema.leads.patientId, d.id));
+    await db().update(patients).set({ mergedInto: into.id, status: "inactive", updatedAt: new Date() }).where(eq(patients.id, d.id));
+    await audit(s, "patient.merge", "patient", into.id, { from: d.id });
+    return { id: into.id };
   });
 }
