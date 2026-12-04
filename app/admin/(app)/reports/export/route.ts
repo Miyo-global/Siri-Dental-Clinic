@@ -30,7 +30,7 @@ export async function GET(req: Request) {
     won: sql<number>`count(*) filter (where ${leads.stage} = 'won')::int`,
     replied: sql<number>`count(${leads.firstResponseAt})::int`,
     collectedPaise: money
-      ? sql<number>`coalesce((select sum(${invoices.paidPaise}) from ${invoices} where ${invoices.patientId} = any(array_agg(${leads.patientId})) and ${invoices.status} <> 'void'), 0)::int`
+      ? sql<number>`coalesce((select sum(${invoices.paidPaise}) from ${invoices} where ${invoices.patientId} = any(array_agg("leads"."patient_id")) and ${invoices.status} <> 'void'), 0)::int`
       : sql<number>`0`,
   }).from(leads).where(gte(leads.createdAt, new Date(Date.now() - days * 864e5))).groupBy(leads.source).orderBy(sql`count(*) desc`);
   const format = sp.get("format") === "xlsx" ? "xlsx" : "csv";

@@ -23,7 +23,7 @@ export default async function LeadDashboard({ searchParams }: { searchParams: Pr
   const where = and(gte(leads.createdAt, since), branch ? eq(leads.branchId, branch) : undefined);
   const reply = sql<number | null>`percentile_cont(0.5) within group (order by extract(epoch from (${leads.firstResponseAt} - ${leads.createdAt})))`;
   // Revenue: paid amount on invoices of patients these leads became.
-  const revenue = sql<number>`coalesce((select sum(${invoices.paidPaise}) from ${invoices} where ${invoices.patientId} = any(array_agg(${leads.patientId})) and ${invoices.status} <> 'void'), 0)::bigint`;
+  const revenue = sql<number>`coalesce((select sum(${invoices.paidPaise}) from ${invoices} where ${invoices.patientId} = any(array_agg("leads"."patient_id")) and ${invoices.status} <> 'void'), 0)::bigint`;
 
   const [bySource, byStage, brs] = await Promise.all([
     db().select({

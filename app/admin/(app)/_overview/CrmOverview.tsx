@@ -44,15 +44,15 @@ async function OwnerDashboard({ s, branch }: { s: StaffSession; branch?: string 
       .from(leads).where(and(bLead, gte(leads.createdAt, month), isNotNull(leads.firstResponseAt))) : zero,
     seePatients ? db().select({ n: sql<number>`count(*)::int` }).from(patients).where(and(bPat, eq(patients.status, "active"), isNull(patients.mergedInto))) : zero,
     seeMoney ? db().select({ n: sql<number>`coalesce(sum(${invoices.totalPaise} - ${invoices.paidPaise}), 0)::int` }).from(invoices).where(and(bInv, inArray(invoices.status, ["issued", "partially_paid"]))) : zero,
-    seeMoney ? db().select({ n: sql<number>`coalesce(sum(case when ${payments.kind} = 'refund' then -${payments.amountPaise} else ${payments.amountPaise} end), 0)::int` })
+    seeMoney ? db().select({ n: sql<number>`coalesce(sum(${payments.amountPaise}), 0)::int` })
       .from(payments).innerJoin(invoices, eq(invoices.id, payments.invoiceId)).where(and(bInv, gte(payments.paidAt, month))) : zero,
     seeLeads ? db().select({ source: leads.source, n: sql<number>`count(*)::int` }).from(leads).where(and(bLead, gte(leads.createdAt, month))).groupBy(leads.source).orderBy(desc(sql`count(*)`)).limit(8) : Promise.resolve([]),
     db().select({
       id: branches.id, name: branches.name,
-      leads: sql<number>`(select count(*)::int from leads l where l.branch_id = ${branches.id} and l.created_at >= ${month})`,
-      patients: sql<number>`(select count(*)::int from patients p where p.branch_id = ${branches.id} and p.merged_into is null)`,
-      collected: sql<number>`(select coalesce(sum(case when pm.kind = 'refund' then -pm.amount_paise else pm.amount_paise end), 0)::int from payments pm join invoices i on i.id = pm.invoice_id where i.branch_id = ${branches.id} and pm.paid_at >= ${month})`,
-      outstanding: sql<number>`(select coalesce(sum(i.total_paise - i.paid_paise), 0)::int from invoices i where i.branch_id = ${branches.id} and i.status in ('issued', 'partially_paid'))`,
+      leads: sql<number>`(select count(*)::int from leads l where l.branch_id = "branches"."id" and l.created_at >= ${month})`,
+      patients: sql<number>`(select count(*)::int from patients p where p.branch_id = "branches"."id" and p.merged_into is null)`,
+      collected: sql<number>`(select coalesce(sum(pm.amount_paise), 0)::int from payments pm join invoices i on i.id = pm.invoice_id where i.branch_id = "branches"."id" and pm.paid_at >= ${month})`,
+      outstanding: sql<number>`(select coalesce(sum(i.total_paise - i.paid_paise), 0)::int from invoices i where i.branch_id = "branches"."id" and i.status in ('issued', 'partially_paid'))`,
     }).from(branches).where(eq(branches.active, true)).orderBy(asc(branches.sort)),
     seeLeads ? db().select({ id: leads.id, name: leads.name, source: leads.source, stage: leads.stage, createdAt: leads.createdAt }).from(leads).where(bLead).orderBy(desc(leads.createdAt)).limit(6) : Promise.resolve([]),
     can(s.role, "audit.view") ? db().select().from(auditLog).where(inArray(auditLog.entity, ["lead", "patient", "invoice", "automation", "webhook"])).orderBy(desc(auditLog.createdAt)).limit(8) : Promise.resolve([]),
