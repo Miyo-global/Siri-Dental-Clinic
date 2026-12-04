@@ -88,6 +88,8 @@ export async function runAutomations(event: CrmEvent, data: Data): Promise<void>
           detail: { message: renderTemplate(a.message, ctx), event, leadId: lead?.id ?? null, patientId: patient?.id ?? null },
         });
         return ["success", "Staff notified"];
+      case "book_appointment":
+        return ["skipped", "Booking is coming soon. This step does nothing yet."];
       case "webhook": {
         const r = await postSigned(a.url, process.env.AUTOMATION_WEBHOOK_SECRET || null, event, { ...data, __viaAutomation: undefined });
         return [r.status === "success" ? "success" : "failed", r.error ?? `Delivered (${r.responseCode})`];
@@ -112,5 +114,10 @@ export async function runAutomations(event: CrmEvent, data: Data): Promise<void>
       await db().insert(automationRuns).values({ automationId: rule.id, event, entityId: String(lead?.id ?? patient?.id ?? data.id ?? ""), status: runStatus(results), log });
       await db().update(automations).set({ runCount: sql`${automations.runCount} + 1` }).where(eq(automations.id, rule.id));
     } catch (e) { console.error("[automations] run log", rule.id, e); }
+    if (event !== "automation.run_finished") {
+      // Flagged so automations never trigger on their own runs; webhooks still receive it.
+      const { emit } = await import("./events");
+      await emit("automation.run_finished", { automationId: rule.id, automation: rule.name, event, status: runStatus(results), __viaAutomation: true });
+    }
   }
 }

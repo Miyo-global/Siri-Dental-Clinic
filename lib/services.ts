@@ -46,4 +46,4 @@ export const serviceBySlug = (slug: string | null | undefined) => SERVICES.find(
 
 /** Click-to-chat link; the preset text marks the website as the lead source. */
 export const WHATSAPP_HREF = `${BUSINESS.whatsapp}?text=${encodeURIComponent("Hi Siri Dental, I found you on the website")}`;
-export const MAPS_HREF = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Siri Dental Hyderabad")}`;
+export const MAPS_HREF = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Siri Dental")}`;

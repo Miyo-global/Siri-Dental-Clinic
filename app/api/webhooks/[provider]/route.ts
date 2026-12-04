@@ -9,6 +9,7 @@ import { intakeLead } from "@/lib/crm/leads";
 import { applyRazorpayPayment } from "@/lib/crm/payments";
 import { verifyElevenLabsSignature, verifyMetaSignature, verifyRazorpaySignature, verifySignature } from "@/lib/crm/signature";
 import { logIncoming } from "@/lib/crm/webhooks";
+import { connectorEnabled, PROVIDER_CONNECTOR } from "@/lib/crm/connectors";
 
 export const dynamic = "force-dynamic";
 
@@ -102,6 +103,15 @@ async function razorpay(body: Json): Promise<"success" | "skipped"> {
   return r.duplicate ? "skipped" : "success";
 }
 
+async function razorpayFailed(body: Json): Promise<"success" | "skipped"> {
+  const pay = obj(obj(obj(body.payload).payment).entity);
+  const number = str(obj(pay.notes).invoice_number);
+  const [inv] = number ? await db().select({ id: schema.invoices.id, patientId: schema.invoices.patientId }).from(schema.invoices).where(eq(schema.invoices.number, number)) : [];
+  await emit("payment.failed", { invoiceId: inv?.id ?? null, number: number ?? null, patientId: inv?.patientId ?? null, paymentId: str(pay.id) ?? null,
+    amountPaise: Number(pay.amount) || null, reason: str(pay.error_description) ?? str(pay.error_code) ?? "Payment failed" });
+  return "success";
+}
+
 async function elevenlabs(body: Json): Promise<"success" | "skipped"> {
   if (body.type !== "post_call_transcription") return "skipped";
   const d = obj(body.data), meta = obj(d.metadata), vars = obj(obj(d.conversation_initiation_client_data).dynamic_variables);
@@ -149,7 +159,7 @@ function items(p: Provider, body: Json): Item[] {
       const ev = String(body.event ?? "unknown");
       const pay = obj(obj(obj(body.payload).payment).entity);
       const payload = { event: ev, payment_id: pay.id, amount: pay.amount, notes: pay.notes };
-      return [{ event: ev, payload, run: ev === "payment.captured" || ev === "order.paid" ? () => razorpay(body) : async () => "skipped" }];
+      return [{ event: ev, payload, run: ev === "payment.captured" || ev === "order.paid" ? () => razorpay(body) : ev === "payment.failed" ? () => razorpayFailed(body) : async () => "skipped" }];
     }
     case "elevenlabs": {
       const d = obj(body.data);
@@ -177,6 +187,10 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     return reply({ ok: false, error: "Invalid JSON" }, 400);
   }
 
+  if (!(await connectorEnabled(PROVIDER_CONNECTOR[p] ?? p))) {
+    await logIncoming(p, "connector_off", null, "skipped", "Switched off on the Connectors page");
+    return reply({ ok: true, skipped: "connector switched off" });
+  }
   const work = items(p, body);
   if (!work.length) await logIncoming(p, "ignored", null, "skipped");
   // Answer the vendor at once; process after the response so slow lookups never cause retries.

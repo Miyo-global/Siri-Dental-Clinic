@@ -5,10 +5,11 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { allowedEmails, auth, getStaff } from "@/lib/auth";
+import { auth, getStaff } from "@/lib/auth";
 import { rateLimit } from "@/lib/ratelimit";
 import { act, formObj, UserError, type Result } from "@/lib/admin/guard";
 import { ROLES } from "@/lib/permissions";
+import { normalizePhone } from "@/lib/crm/format";
 
 const { settings, user, session } = schema;
 const RESERVED = /^(invite:|views:)/;
@@ -38,11 +39,13 @@ export async function deleteSetting(fd: FormData) {
 
 export async function inviteUser(fd: FormData) {
   return act("users.manage", async (s) => {
-    const d = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid email."), role: z.enum(ROLES) }).parse(formObj(fd));
-    if (!allowedEmails().includes(d.email)) throw new UserError("Add this email to ADMIN_ALLOWED_EMAILS first, then invite.");
+    const d = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid email."), role: z.enum(ROLES), phone: z.string().optional() }).parse(formObj(fd));
+    const phone = d.phone?.trim() ? normalizePhone(d.phone) : null;
+    if (d.phone?.trim() && !phone) throw new UserError("Enter a valid mobile number, like 98480 12345.");
+    const branchIds = fd.getAll("branch").map(Number).filter((n) => Number.isInteger(n) && n > 0);
     const [exists] = await db().select({ id: user.id }).from(user).where(eq(user.email, d.email));
     if (exists) throw new UserError("This person already has an account.");
-    const value = { role: d.role, by: s.email, at: new Date().toISOString() };
+    const value = { role: d.role, phone, branchIds, by: s.email, at: new Date().toISOString() };
     await db().insert(settings).values({ key: `invite:${d.email}`, value }).onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
     await audit(s, "user.invite", "user", d.email, { role: d.role });
   });
@@ -62,6 +65,21 @@ export async function setUserRole(fd: FormData) {
     if (d.id === s.userId) throw new UserError("You cannot change your own role.");
     await db().update(user).set({ role: d.role, updatedAt: new Date() }).where(eq(user.id, d.id));
     await audit(s, "user.role", "user", d.id, { role: d.role });
+  });
+}
+
+export async function setUserAccess(fd: FormData) {
+  return act("users.manage", async (s) => {
+    const d = z.object({ id: z.string().min(1), phone: z.string().optional() }).parse(formObj(fd));
+    const phone = d.phone?.trim() ? normalizePhone(d.phone) : null;
+    if (d.phone?.trim() && !phone) throw new UserError("Enter a valid mobile number, like 98480 12345.");
+    const branchIds = fd.getAll("branch").map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    if (phone) {
+      const [taken] = await db().select({ id: user.id }).from(user).where(eq(user.phone, phone));
+      if (taken && taken.id !== d.id) throw new UserError("Another staff account already uses this mobile.");
+    }
+    await db().update(user).set({ phone, branchIds, updatedAt: new Date() }).where(eq(user.id, d.id));
+    await audit(s, "user.access", "user", d.id, { branchIds, phone: phone ? "set" : "none" });
   });
 }
 
@@ -97,12 +115,6 @@ export async function deleteView(fd: FormData) {
   });
 }
 
-export async function auditMfa(enabled: boolean) {
-  return act(null, async (s) => {
-    await audit(s, enabled ? "mfa.enable" : "mfa.disable", "user", s.userId);
-  });
-}
-
 const Setup = z.object({
   name: z.string().trim().min(2, "Enter your name.").max(120),
   email: z.string().trim().toLowerCase().email("Enter a valid email."),
@@ -116,13 +128,13 @@ export async function setupAccount(fd: FormData): Promise<Result> {
     if (!(await rateLimit(`setup:${ip}`, 5, 600))) return { ok: false, error: "Too many attempts. Please wait ten minutes." };
     const d = Setup.parse(formObj(fd));
     const generic = { ok: false as const, error: "This email cannot create an account. Ask an admin for an invite." };
-    if (!allowedEmails().includes(d.email)) return generic;
     const [{ n }] = await db().select({ n: sql<number>`count(*)::int` }).from(user);
     const [invite] = await db().select().from(settings).where(eq(settings.key, `invite:${d.email}`));
     if (n > 0 && !invite) return generic;
-    const role = n === 0 ? "owner" : ((invite?.value as { role?: (typeof ROLES)[number] })?.role ?? "writer");
+    const iv = (invite?.value ?? {}) as { role?: (typeof ROLES)[number]; phone?: string | null; branchIds?: number[] };
+    const role = n === 0 ? "owner" : (iv.role ?? "writer");
     await auth().api.signUpEmail({ body: { email: d.email, password: d.password, name: d.name } });
-    const [created] = await db().update(user).set({ role: ROLES.includes(role) ? role : "writer", updatedAt: new Date() })
+    const [created] = await db().update(user).set({ role: ROLES.includes(role) ? role : "writer", phone: iv.phone ?? null, branchIds: iv.branchIds ?? [], updatedAt: new Date() })
       .where(eq(user.email, d.email)).returning({ id: user.id });
     if (invite) await db().delete(settings).where(eq(settings.key, invite.key));
     await audit(created ? { userId: created.id, email: d.email } : null, n === 0 ? "user.setup_first_admin" : "user.setup_invited", "user", d.email, { role });

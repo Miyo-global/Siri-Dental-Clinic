@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { asc, sql } from "drizzle-orm";
+import { and, asc, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
 import { initials, rupees } from "@/lib/crm/format";
 import { ageFromDob, genderShort } from "@/lib/crm/patient-utils";
 import { Denied, Empty, PageHead, Pill } from "../../_components/ui";
+import { patientScope } from "@/lib/crm/scope";
 import { filterQuery, patientRows, patientWhere, type PatientFilter } from "./query";
 
 export const metadata = { title: "Patients", robots: { index: false, follow: false } };
@@ -17,7 +18,7 @@ export default async function PatientsPage({ searchParams }: { searchParams: Pro
   if (!can(s.role, "patients.view")) return <Denied what="patient records" />;
   const sp = await searchParams;
   const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
-  const where = patientWhere(sp);
+  const where = and(patientWhere(sp), patientScope(s), isNull(schema.patients.mergedInto));
   const { patients, doctors } = schema;
   const [rows, [{ n }], docs, tags] = await Promise.all([
     patientRows(where, { limit: PER, offset: (page - 1) * PER, clinical: can(s.role, "patients.clinical") }),

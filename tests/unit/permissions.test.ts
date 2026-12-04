@@ -59,5 +59,21 @@ describe("clinic CRM roles", () => {
     expect(usesBlog("doctor")).toBe(false);
     expect(usesBlog("marketing")).toBe(true);
   });
-  it("every role is listed", () => expect(ROLES).toHaveLength(8));
+  it("every role is listed", () => expect(ROLES).toHaveLength(12));
+  it("only roles with patients.all see every patient", () => {
+    expect(can("receptionist", "patients.all")).toBe(true);
+    expect(can("doctor", "patients.all")).toBe(false);
+    expect(can("assistant", "patients.all")).toBe(false);
+  });
+  it("receptionist, manager, assistant and marketing never see clinical notes", () => {
+    for (const r of ["receptionist", "manager", "assistant", "marketing", "support"] as const) expect(can(r, "patients.clinical")).toBe(false);
+  });
+  it("marketing and support cannot open patient records", () => {
+    expect(can("marketing", "patients.view")).toBe(false);
+    expect(can("support", "patients.view")).toBe(false);
+  });
+  it("support is read only and patient has nothing", () => {
+    for (const a of ["leads.edit", "invoices.edit", "patients.edit", "users.manage"] as const) expect(can("support", a)).toBe(false);
+    expect(can("patient", "crm.view")).toBe(false);
+  });
 });

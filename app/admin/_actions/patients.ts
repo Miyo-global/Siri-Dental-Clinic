@@ -9,6 +9,9 @@ import { emit } from "@/lib/crm/events";
 import { normalizePhone, SOURCE_IDS, toPaise } from "@/lib/crm/format";
 import { NOTE_KINDS, parseTags, parseTeeth, patientCode, PLAN_STATUS_IDS } from "@/lib/crm/patient-utils";
 import { act, formObj, UserError } from "@/lib/admin/guard";
+import { canSeePatient } from "@/lib/crm/scope";
+import type { StaffSession } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 
 const { patients, patientNotes, planItems, treatments, doctors } = schema;
 
@@ -46,6 +49,14 @@ async function nextCode() {
   return patientCode(n + 1);
 }
 
+async function guardPatient(s: StaffSession, patientId: number) {
+  if (!(await canSeePatient(s, patientId))) throw new UserError("You do not have access to this patient.");
+}
+async function guardPlanItem(s: StaffSession, planItemId: number) {
+  const [r] = await db().select({ p: planItems.patientId }).from(planItems).where(eq(planItems.id, planItemId));
+  if (r) await guardPatient(s, r.p);
+}
+
 export async function createPatient(fd: FormData) {
   return act("patients.edit", async (s) => {
     const d = profile.parse(formObj(fd));
@@ -72,6 +83,7 @@ export async function createPatient(fd: FormData) {
 export async function updatePatient(fd: FormData) {
   return act("patients.edit", async (s) => {
     const pid = id.parse(fd.get("id"));
+    await guardPatient(s, pid);
     const d = profile.parse(formObj(fd));
     const [row] = await db().update(patients).set({ ...d, updatedAt: new Date() }).where(eq(patients.id, pid)).returning({ id: patients.id, code: patients.code });
     if (!row) throw new UserError("That patient no longer exists.");
@@ -84,6 +96,7 @@ export async function updatePatient(fd: FormData) {
 export async function setPatientStatus(fd: FormData) {
   return act("patients.edit", async (s) => {
     const d = z.object({ id, status: z.enum(["active", "inactive"]) }).parse(formObj(fd));
+    await guardPatient(s, d.id);
     const [row] = await db().update(patients).set({ status: d.status, updatedAt: new Date() }).where(eq(patients.id, d.id)).returning({ code: patients.code });
     if (!row) throw new UserError("That patient no longer exists.");
     await audit(s, "patient.status", "patient", d.id, { status: d.status });
@@ -99,6 +112,7 @@ export async function addNote(fd: FormData) {
       body: z.string().trim().min(1, "Write the note first.").max(5000),
       teeth: z.string().max(200).optional(),
     }).parse(formObj(fd));
+    await guardPatient(s, d.patientId);
     const teeth = parseTeeth(d.teeth).join(", ") || null;
     const [row] = await db().insert(patientNotes).values({ patientId: d.patientId, kind: d.kind, body: d.body, teeth, authorUserId: s.userId }).returning({ id: patientNotes.id });
     await audit(s, "patient.note_add", "patient", d.patientId, { noteId: row.id, kind: d.kind });
@@ -115,6 +129,7 @@ export async function addPlanItem(fd: FormData) {
       doctorId: optId,
       price: z.string().max(20).optional(),
     }).parse(formObj(fd));
+    await guardPatient(s, d.patientId);
     const [t] = d.treatmentId ? await db().select().from(treatments).where(eq(treatments.id, d.treatmentId)) : [];
     if (d.treatmentId && !t) throw new UserError("That treatment is no longer in the catalogue.");
     const title = d.title || t?.name;
@@ -135,6 +150,7 @@ export async function addPlanItem(fd: FormData) {
 export async function setPlanItemStatus(fd: FormData) {
   return act("patients.clinical", async (s) => {
     const d = z.object({ id, status: z.enum(PLAN_STATUS_IDS) }).parse(formObj(fd));
+    await guardPlanItem(s, d.id);
     const [row] = await db().update(planItems).set({ status: d.status, updatedAt: new Date() })
       .where(and(eq(planItems.id, d.id), ne(planItems.status, d.status))).returning({ patientId: planItems.patientId });
     if (row) await audit(s, "plan_item.status", "patient", row.patientId, { planItemId: d.id, status: d.status });
@@ -144,7 +160,63 @@ export async function setPlanItemStatus(fd: FormData) {
 export async function deletePlanItem(fd: FormData) {
   return act("patients.clinical", async (s) => {
     const pid = id.parse(fd.get("id"));
+    await guardPlanItem(s, pid);
     const [row] = await db().delete(planItems).where(eq(planItems.id, pid)).returning({ patientId: planItems.patientId, title: planItems.title });
     if (row) await audit(s, "plan_item.delete", "patient", row.patientId, { planItemId: pid, title: row.title });
+  });
+}
+
+const box = (fd: FormData, k: string) => fd.get(k) === "on";
+
+/** Branch, guardian, insurance and consent flags. Consent changes emit consent.updated. */
+export async function updatePatientExtras(fd: FormData) {
+  return act("patients.edit", async (s) => {
+    const d = z.object({
+      id,
+      branchId: optId,
+      guardianCode: z.string().trim().max(20).optional().transform((v) => v?.toUpperCase() || null),
+      insurer: opt(120),
+      insurancePolicy: opt(60),
+    }).parse(formObj(fd));
+    await guardPatient(s, d.id);
+    let guardianId: number | null = null;
+    if (d.guardianCode) {
+      const [g] = await db().select({ id: patients.id }).from(patients).where(eq(patients.code, d.guardianCode));
+      if (!g) throw new UserError(`No patient with code ${d.guardianCode}.`);
+      if (g.id === d.id) throw new UserError("A patient cannot be their own guardian.");
+      guardianId = g.id;
+    }
+    const [cur] = await db().select({ consent: patients.consent, code: patients.code }).from(patients).where(eq(patients.id, d.id));
+    if (!cur) throw new UserError("That patient no longer exists.");
+    const consent = { whatsapp: box(fd, "cWhatsapp"), sms: box(fd, "cSms"), email: box(fd, "cEmail"), marketing: box(fd, "cMarketing"), treatment: box(fd, "cTreatment") };
+    const old = cur.consent ?? {};
+    const changed = (Object.keys(consent) as (keyof typeof consent)[]).some((k) => !!old[k] !== consent[k]);
+    await db().update(patients).set({
+      branchId: d.branchId, guardianId, insurer: d.insurer, insurancePolicy: d.insurancePolicy, whatsappConsent: consent.whatsapp,
+      consent: changed ? { ...consent, updatedAt: new Date().toISOString(), by: s.email } : old, updatedAt: new Date(),
+    }).where(eq(patients.id, d.id));
+    await audit(s, "patient.extras", "patient", d.id, { consentChanged: changed });
+    if (changed) after(() => emit("consent.updated", { patientId: d.id, code: cur.code, consent }));
+  });
+}
+
+/** Merge a duplicate into the kept record. History moves over; the duplicate is kept, inactive, pointing at the survivor. */
+export async function mergePatient(fd: FormData) {
+  return act("patients.edit", async (s) => {
+    if (!can(s.role, "patients.all")) throw new UserError("Only reception and managers can merge records.");
+    const d = z.object({ id, intoCode: z.string().trim().min(1, "Enter the code of the record to keep.").max(20).transform((v) => v.toUpperCase()) }).parse(formObj(fd));
+    const [into] = await db().select({ id: patients.id, mergedInto: patients.mergedInto }).from(patients).where(eq(patients.code, d.intoCode));
+    if (!into) throw new UserError(`No patient with code ${d.intoCode}.`);
+    if (into.id === d.id) throw new UserError("Pick a different record to keep.");
+    if (into.mergedInto) throw new UserError("That record was itself merged. Use the record it points to.");
+    const move = { patientId: into.id };
+    await db().update(planItems).set(move).where(eq(planItems.patientId, d.id));
+    await db().update(patientNotes).set(move).where(eq(patientNotes.patientId, d.id));
+    await db().update(schema.invoices).set(move).where(eq(schema.invoices.patientId, d.id));
+    await db().update(schema.messages).set(move).where(eq(schema.messages.patientId, d.id));
+    await db().update(schema.leads).set(move).where(eq(schema.leads.patientId, d.id));
+    await db().update(patients).set({ mergedInto: into.id, status: "inactive", updatedAt: new Date() }).where(eq(patients.id, d.id));
+    await audit(s, "patient.merge", "patient", into.id, { from: d.id });
+    return { id: into.id };
   });
 }

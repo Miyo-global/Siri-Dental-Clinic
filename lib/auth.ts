@@ -1,14 +1,27 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { twoFactor } from "better-auth/plugins/two-factor";
 import { nextCookies } from "better-auth/next-js";
 import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
+import { and, eq, sql } from "drizzle-orm";
+import { sendOutbound } from "./crm/channels";
 import { db, schema } from "./db";
 import type { Role } from "./permissions";
 
+/** Optional extra allow-list from env. Staff are allowed by an active account or a pending invite in the database. */
 export const allowedEmails = () =>
   (process.env.ADMIN_ALLOWED_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+
+/** A new account may be created for the first user, an invited email or an env-listed email. */
+export async function mayCreateAccount(email: string): Promise<boolean> {
+  const e = email.toLowerCase();
+  if (allowedEmails().includes(e)) return true;
+  const [[invite], [{ n }]] = await Promise.all([
+    db().select({ k: schema.settings.key }).from(schema.settings).where(eq(schema.settings.key, `invite:${e}`)),
+    db().select({ n: sql<number>`count(*)::int` }).from(schema.user),
+  ]);
+  return !!invite || n === 0;
+}
 
 function trustedOrigins() {
   const list = ["https://adm.siridental.clinic", "https://beta.siridental.clinic", "http://localhost:3000"];
@@ -27,23 +40,31 @@ function makeAuth() {
     trustedOrigins: trustedOrigins(),
     database: drizzleAdapter(db(), {
       provider: "pg",
-      schema: { user: schema.user, session: schema.session, account: schema.account, verification: schema.verification, twoFactor: schema.twoFactor, rateLimit: schema.authRateLimit },
+      schema: { user: schema.user, session: schema.session, account: schema.account, verification: schema.verification, rateLimit: schema.authRateLimit },
     }),
-    emailAndPassword: { enabled: true, minPasswordLength: 12, autoSignIn: false },
+    emailAndPassword: {
+      enabled: true, minPasswordLength: 12, autoSignIn: false, resetPasswordTokenExpiresIn: 60 * 30,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) => {
+        // Sends only when an email provider is configured. Without one, the owner resets the password from Staff.
+        await sendOutbound({ channel: "email", to: user.email, subject: "Reset your Siri Dental password",
+          body: `Someone asked to reset the password for ${user.email}. Open this link within 30 minutes to choose a new one: ${url}\n\nIf this was not you, ignore this email.` });
+      },
+    },
     session: { expiresIn: 60 * 60 * 12, updateAge: 60 * 60, cookieCache: { enabled: false } },
-    user: { additionalFields: { role: { type: "string", required: false, defaultValue: "writer", input: false }, active: { type: "boolean", required: false, defaultValue: true, input: false } } },
+    user: { additionalFields: { role: { type: "string", required: false, defaultValue: "writer", input: false }, active: { type: "boolean", required: false, defaultValue: true, input: false }, branchIds: { type: "json", required: false, input: false } } },
     rateLimit: {
       enabled: true,
       storage: "database",
       window: 60,
       max: 60,
-      customRules: { "/sign-in/email": { window: 60, max: 5 }, "/two-factor/verify-totp": { window: 60, max: 5 }, "/sign-up/email": { window: 300, max: 3 } },
+      customRules: { "/sign-in/email": { window: 60, max: 5 }, "/request-password-reset": { window: 300, max: 3 }, "/sign-up/email": { window: 300, max: 3 } },
     },
     databaseHooks: {
       user: {
         create: {
           before: async (u) => {
-            if (!allowedEmails().includes(u.email.toLowerCase())) {
+            if (!(await mayCreateAccount(u.email))) {
               throw new APIError("FORBIDDEN", { message: "This email is not on the staff allow-list." });
             }
             return { data: u };
@@ -53,9 +74,9 @@ function makeAuth() {
       session: {
         create: {
           before: async (s) => {
-            const [u] = await db().select({ email: schema.user.email, active: schema.user.active }).from(schema.user)
-              .where((await import("drizzle-orm")).eq(schema.user.id, s.userId));
-            if (!u || !u.active || !allowedEmails().includes(u.email.toLowerCase())) {
+            const [u] = await db().select({ id: schema.user.id }).from(schema.user)
+              .where(and(eq(schema.user.id, s.userId), eq(schema.user.active, true)));
+            if (!u) {
               throw new APIError("FORBIDDEN", { message: "Access revoked." });
             }
             return { data: s };
@@ -63,7 +84,7 @@ function makeAuth() {
         },
       },
     },
-    plugins: [twoFactor({ issuer: "Siri Dental" }), nextCookies()],
+    plugins: [nextCookies()],
   });
 }
 
@@ -72,13 +93,12 @@ export function auth() {
   return _auth;
 }
 
-export type StaffSession = { userId: string; email: string; name: string; role: Role; mfa: boolean };
+export type StaffSession = { userId: string; email: string; name: string; role: Role; branchIds: number[] };
 
 export async function getStaff(): Promise<StaffSession | null> {
   const s = await auth().api.getSession({ headers: await headers() });
   if (!s) return null;
-  const u = s.user as typeof s.user & { role?: Role; twoFactorEnabled?: boolean; active?: boolean };
+  const u = s.user as typeof s.user & { role?: Role; active?: boolean; branchIds?: number[] };
   if (u.active === false) return null;
-  if (!allowedEmails().includes(u.email.toLowerCase())) return null;
-  return { userId: u.id, email: u.email, name: u.name, role: (u.role as Role) || "writer", mfa: !!u.twoFactorEnabled };
+  return { userId: u.id, email: u.email, name: u.name, role: (u.role as Role) || "writer", branchIds: Array.isArray(u.branchIds) ? u.branchIds : [] };
 }

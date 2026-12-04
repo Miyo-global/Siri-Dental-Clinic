@@ -1,7 +1,7 @@
 "use server";
 
 import { after } from "next/server";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -50,7 +50,7 @@ export async function sendReply(fd: FormData) {
       leadId: t.kind === "lead" ? t.id : null, patientId: t.kind === "patient" ? t.id : null,
       channel: d.channel, direction: "out", body: d.body, status, externalId: externalId ?? null, authorUserId: s.userId,
     }).returning({ id: messages.id });
-    if (t.kind === "lead") await db().update(leads).set({ lastContactAt: new Date(), updatedAt: new Date() }).where(eq(leads.id, t.id));
+    if (t.kind === "lead") await db().update(leads).set({ lastContactAt: new Date(), firstResponseAt: sql`coalesce(${leads.firstResponseAt}, now())`, updatedAt: new Date() }).where(eq(leads.id, t.id));
     await audit(s, "message.send", "message", m.id, { [t.kind]: t.id, channel: d.channel, status });
     if (status === "sent") after(() => emit("message.sent", { id: m.id, [`${t.kind}Id`]: t.id, channel: d.channel, to: d.channel === "email" ? who.email : who.phone, body: d.body }));
     return { status, error };

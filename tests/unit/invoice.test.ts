@@ -71,3 +71,11 @@ describe("invoiceFormSchema", () => {
     expect(invoiceFormSchema.safeParse({ ...base, items: [{ description: "X", qty: 1.125, unitPaise: 100 }] }).success).toBe(false);
   });
 });
+
+import { upiLink } from "@/lib/crm/invoice";
+describe("upiLink", () => {
+  it("builds an NPCI link in rupees", () => {
+    expect(upiLink({ pa: "siri@okhdfc", pn: "Siri Dental", paise: 150050, note: "SD/2026-27/0001" }))
+      .toBe("upi://pay?pa=siri%40okhdfc&pn=Siri%20Dental&am=1500.50&cu=INR&tn=SD%2F2026-27%2F0001");
+  });
+});

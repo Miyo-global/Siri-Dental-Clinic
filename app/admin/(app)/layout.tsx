@@ -1,15 +1,18 @@
 import Link from "next/link";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { can, ROLE_LABEL, usesBlog } from "@/lib/permissions";
+import { AUDIT_EVERY_VIEW, can, ROLE_LABEL, usesBlog } from "@/lib/permissions";
+import { headers } from "next/headers";
+import { audit } from "@/lib/audit";
 import { requireStaff } from "@/lib/admin/guard";
 import { Nav, type NavItem } from "../_components/Nav";
 import { SignOut } from "../_components/SignOut";
-import { MfaBanner } from "../_components/MfaBanner";
 import { ThemeToggle } from "../_components/ThemeToggle";
+import { IdleLock } from "../_components/IdleLock";
 
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
   const s = await requireStaff();
+  if (AUDIT_EVERY_VIEW.includes(s.role)) await audit(s, "support.page_view", "page", (await headers()).get("x-adm-path") ?? "/admin");
   const blog = usesBlog(s.role);
   const [[review], [fresh]] = await Promise.all([
     blog ? db().select({ n: sql<number>`count(*)::int` }).from(schema.posts).where(eq(schema.posts.status, "in_review")) : Promise.resolve([{ n: 0 }]),
@@ -19,10 +22,11 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   const items: (NavItem & { show: boolean })[] = [
     { href: "/admin", label: "Overview", show: true },
     { href: "/admin/patients", label: "Patients", group: C, show: can(s.role, "patients.view") },
-    { href: "/admin/appointments", label: "Appointments", group: C, soon: true, show: can(s.role, "crm.view") },
+    { href: "/admin/appointments", label: "Calendar", group: C, soon: true, show: can(s.role, "crm.view") },
     { href: "/admin/invoices", label: "Invoices", group: C, show: can(s.role, "invoices.view") },
     { href: "/admin/leads", label: "Leads", badge: fresh.n, group: G, show: can(s.role, "leads.view") },
     { href: "/admin/inbox", label: "Inbox", group: G, show: can(s.role, "inbox.use") },
+    { href: "/admin/campaigns", label: "Campaigns", group: G, show: can(s.role, "campaigns.manage") },
     { href: "/admin/automations", label: "Automations", group: G, show: can(s.role, "automations.manage") },
     { href: "/admin/reports", label: "Reports", group: G, show: can(s.role, "reports.view") },
     { href: "/admin/posts", label: "Posts", group: B, show: blog },
@@ -39,7 +43,8 @@ export default async function ShellLayout({ children }: { children: React.ReactN
     { href: "/admin/webhooks", label: "Webhooks", group: A, show: can(s.role, "webhooks.manage") },
     { href: "/admin/clinic", label: "Clinic setup", group: A, show: can(s.role, "crm.settings") },
     { href: "/admin/audit", label: "Audit log", group: A, show: can(s.role, "audit.view") },
-    { href: "/admin/settings", label: "Users and site", group: A, show: can(s.role, "settings.manage") },
+    { href: "/admin/staff", label: "Staff and roles", group: A, show: can(s.role, "users.manage") },
+    { href: "/admin/settings", label: "Site settings", group: A, show: can(s.role, "settings.manage") },
   ];
   return (
     <div className="shell">
@@ -64,10 +69,10 @@ export default async function ShellLayout({ children }: { children: React.ReactN
             <span className="who-name">{s.name}</span>
             <span className="who-role">{ROLE_LABEL[s.role]}</span>
           </div>
-          <Link href="/admin/security" className="btn ghost sm">Security</Link>
+          <Link href="/admin/account" className="btn ghost sm">My account</Link>
           <SignOut />
         </header>
-        {!s.mfa && <MfaBanner />}
+        <IdleLock />
         <main id="main" tabIndex={-1}>{children}</main>
       </div>
     </div>

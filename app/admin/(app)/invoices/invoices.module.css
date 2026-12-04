@@ -19,3 +19,6 @@
   .doc { gap: 16px; }
   .clinic { color: #000; }
 }
+.upi { display: flex; gap: 16px; align-items: center; padding: 12px; border: 1px dashed var(--line); border-radius: 12px; width: fit-content; }
+.upi svg { display: block; width: 132px; height: 132px; background: #fff; border-radius: 8px; }
+.upi p { margin: 0; }

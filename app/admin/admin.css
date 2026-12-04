@@ -421,3 +421,23 @@
 .adm .theme-toggle .i-sun { display: none; }
 .adm[data-theme="dark"] .theme-toggle .i-sun { display: inline; }
 .adm[data-theme="dark"] .theme-toggle .i-moon { display: none; }
+.adm .picker { position: relative; }
+.adm .picker > summary { cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; }
+.adm .picker-list { position: absolute; z-index: 20; margin-top: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; max-height: 280px; overflow: auto; min-width: 220px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+.adm .stack-sm { display: grid; gap: 8px; }
+.adm summary.link { cursor: pointer; color: var(--accent); min-height: 32px; }
+.adm table.matrix td { text-align: center; }
+.adm table.matrix .yes { color: var(--ok); font-weight: 700; }
+.adm table.matrix .no { color: var(--t3); }
+.adm .btn.is-soon { opacity: 0.7; border-style: dashed; }
+.adm .soon-tag { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); margin-left: 4px; }
+.adm nav.tabs { width: fit-content; max-width: 100%; overflow-x: auto; }
+.adm nav.tabs a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 8px; font: 600 13px/1 var(--fb); color: var(--t2); text-decoration: none; white-space: nowrap; }
+.adm nav.tabs a[aria-current="page"] { background: var(--field); color: var(--deep); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.adm .notice { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.adm .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.adm .bars li { display: grid; grid-template-columns: 9.5rem 1fr 3rem; gap: 12px; align-items: center; }
+.adm details.summary-box > summary { list-style: none; display: inline-flex; width: fit-content; }
+.adm details.summary-box > summary::-webkit-details-marker { display: none; }
+.adm details.summary-box[open] > summary { margin-bottom: 12px; }
+.adm .row.wrap { flex-wrap: wrap; align-items: flex-end; }

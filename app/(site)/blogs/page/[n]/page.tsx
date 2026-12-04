@@ -10,7 +10,7 @@ export async function generateMetadata({ params }: { params: Promise<{ n: string
   const { n } = await params;
   return buildMetadata({
     title: `Dental questions, answered calmly, page ${n}`,
-    description: `Page ${n} of the Siri Dental blog: plain-language dental guides from Hyderabad, reviewed by our dentists, on treatments, comfort, family and everyday care.`,
+    description: `Page ${n} of the Siri Dental blog: plain-language dental guides from Siri Dental, reviewed by our dentists, on treatments, comfort, family and everyday care.`,
     path: `/blogs/page/${n}`,
   });
 }

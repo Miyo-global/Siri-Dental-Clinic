@@ -59,10 +59,34 @@ export async function setStage(fd: FormData) {
     if (l.stage === d.stage && !(d.stage === "lost" && d.lostReason)) return;
     await db().update(leads).set({
       stage: d.stage as "new", updatedAt: new Date(),
+      ...(l.stage === "new" && d.stage !== "new" && !l.firstResponseAt ? { firstResponseAt: new Date() } : {}),
       lostReason: d.stage === "lost" ? d.lostReason || l.lostReason : null,
     }).where(eq(leads.id, d.id));
     await audit(s, "lead.stage", "lead", d.id, { from: l.stage, to: d.stage, lostReason: d.lostReason });
     if (l.stage !== d.stage) after(() => emit("lead.stage_changed", { id: d.id, name: l.name, from: l.stage, to: d.stage }));
+  });
+}
+
+/** Branch, campaign, next follow-up and consent flags from the lead detail page. */
+export async function updateLeadPlan(fd: FormData) {
+  return act("leads.edit", async (s) => {
+    const o = formObj(fd);
+    const d = z.object({
+      id, branchId: z.coerce.number().int().nonnegative().optional(), campaign: z.string().trim().max(120).optional(),
+      nextFollowUp: z.string().trim().max(30).optional(),
+    }).parse(o);
+    const l = await getLead(d.id);
+    // datetime-local is entered in IST.
+    const next = d.nextFollowUp ? new Date(`${d.nextFollowUp}:00+05:30`) : null;
+    if (next && Number.isNaN(next.getTime())) throw new UserError("Pick a valid follow-up date and time.");
+    const consent = { whatsapp: fd.has("cWhatsapp"), sms: fd.has("cSms"), email: fd.has("cEmail"), marketing: fd.has("cMarketing") };
+    const changed = (["whatsapp", "sms", "email", "marketing"] as const).some((k) => !!l.consent?.[k] !== consent[k]);
+    await db().update(leads).set({
+      branchId: d.branchId || null, campaign: d.campaign || null, nextFollowUpAt: next,
+      consent: changed ? { ...consent, updatedAt: new Date().toISOString(), by: s.email } : l.consent, updatedAt: new Date(),
+    }).where(eq(leads.id, d.id));
+    await audit(s, "lead.plan", "lead", d.id, { branchId: d.branchId || null, campaign: d.campaign || null, nextFollowUp: next?.toISOString() ?? null, consentChanged: changed });
+    if (changed) after(() => emit("consent.updated", { kind: "lead", id: d.id, leadId: d.id, name: l.name, consent }));
   });
 }
 
@@ -82,7 +106,7 @@ export async function addLeadNote(fd: FormData) {
     const d = z.object({ id, body: z.string().trim().min(1, "Write a note first.").max(4000) }).parse(formObj(fd));
     await getLead(d.id);
     await db().insert(messages).values({ leadId: d.id, channel: "note", direction: "out", body: d.body, status: "logged", authorUserId: s.userId });
-    await db().update(leads).set({ lastContactAt: new Date(), updatedAt: new Date() }).where(eq(leads.id, d.id));
+    await db().update(leads).set({ lastContactAt: new Date(), firstResponseAt: sql`coalesce(${leads.firstResponseAt}, now())`, updatedAt: new Date() }).where(eq(leads.id, d.id));
     await audit(s, "lead.note", "lead", d.id);
   });
 }
@@ -121,7 +145,6 @@ export async function convertLead(fd: FormData) {
     after(async () => {
       if (createdPatient) await emit("patient.created", { id: pid, name: l.name, phone: l.phone, email: l.email, source: l.source, leadId });
       if (l.stage !== "won") await emit("lead.stage_changed", { id: leadId, name: l.name, from: l.stage, to: "won" });
-      await emit("lead.converted", { id: leadId, patientId: pid, name: l.name, source: l.source });
     });
     return { patientId: pid };
   });

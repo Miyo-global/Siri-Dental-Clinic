@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { absUrl, BUSINESS, isBeta, PROD_ORIGIN } from "./site";
 
-export const SUFFIX = " | Siri Dental, Hyderabad";
+export const SUFFIX = " | Siri Dental";
 export const DEFAULT_OG = "/og-default.jpg";
 
 export function fullTitle(page: string): string {
@@ -37,7 +37,7 @@ export function buildMetadata(m: BuildMeta): Metadata {
   const title = m.absoluteTitle ? m.title : fullTitle(m.title);
   const url = m.canonical || absUrl(m.path);
   const img = m.image ? (m.image.startsWith("http") ? m.image : absUrl(m.image)) : absUrl(DEFAULT_OG);
-  const alt = m.imageAlt || "Siri Dental, calm dental care in Hyderabad";
+  const alt = m.imageAlt || "Siri Dental, calm dental care across Andhra Pradesh and Telangana";
   const robotsStr = isBeta ? "noindex,nofollow" : (m.robots || "index,follow");
   const index = !robotsStr.includes("noindex");
   const follow = !robotsStr.includes("nofollow");
@@ -72,7 +72,7 @@ export function orgJsonLd() {
       url: `${PROD_ORIGIN}/`,
       logo: absUrl("/logo.png"),
       image: absUrl(DEFAULT_OG),
-      description: "Calm dental care in Hyderabad. No rush, no surprises, every step explained before we begin.",
+      description: "Calm dental care across Andhra Pradesh and Telangana. No rush, no surprises, every step explained before we begin.",
       telephone: BUSINESS.phone,
       priceRange: "₹₹",
       address: {

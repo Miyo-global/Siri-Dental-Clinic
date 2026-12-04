@@ -7,6 +7,7 @@ import { formatIst } from "@/lib/admin/ist";
 import { ago } from "@/lib/crm/leads";
 import { Denied, Empty, PageHead } from "../../_components/ui";
 import { MarkRead, ReplyForm } from "./InboxClient";
+import { draftReply } from "@/lib/crm/assist";
 
 export const metadata = { title: "Inbox", robots: { index: false, follow: false } };
 
@@ -47,6 +48,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const kind = sp.patient ? "patient" : sp.lead ? "lead" : null;
   const tid = Number(sp.patient || sp.lead);
   const open = kind && Number.isInteger(tid) && tid > 0 ? await loadThread(kind, tid) : null;
+  const canned = open ? await db().select({ id: schema.templates.id, name: schema.templates.name, body: schema.templates.body }).from(schema.templates).where(eq(schema.templates.active, true)).orderBy(schema.templates.name) : [];
   const filterQs = new URLSearchParams(Object.entries({ q: sp.q, channel: sp.channel }).filter(([, v]) => v) as [string, string][]).toString();
   const href = (c: Conv) => `/admin/inbox?${c.kind === "p" ? "patient" : "lead"}=${c.id}${filterQs ? `&${filterQs}` : ""}`;
 
@@ -108,7 +110,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                   ))}
                 </div>
               )}
-              <ReplyForm kind={open.kind} id={open.id} hasPhone={!!open.phone} hasEmail={!!open.email} />
+              <ReplyForm kind={open.kind} id={open.id} hasPhone={!!open.phone} hasEmail={!!open.email}
+                canned={canned.map((t) => ({ id: t.id, name: t.name, body: t.body.replaceAll("{name}", open.name.replace(/^QA-TEST\s+/i, "").split(" ")[0]) }))}
+                draft={draftReply([...open.thread].reverse().find(({ m }) => m.direction === "in")?.m.body, open.name)} />
             </>
           )}
         </section>

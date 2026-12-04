@@ -5,7 +5,7 @@ import { auditHtml } from "@/lib/seo-audit";
 
 describe("titles", () => {
   it("adds the suffix and stays within 60 chars", () => {
-    expect(fullTitle("Privacy policy")).toBe("Privacy policy | Siri Dental, Hyderabad");
+    expect(fullTitle("Privacy policy")).toBe("Privacy policy | Siri Dental");
     expect(fullTitle("A".repeat(70)).length).toBeLessThanOrEqual(60);
   });
 });
@@ -13,9 +13,10 @@ describe("titles", () => {
 describe("coming soon routing", () => {
   it("keeps the blog, legal pages and SEO files live", () => {
     for (const p of ["/", "/blogs", "/blogs/x", "/blogs/category/treatments", "/privacy", "/sitemap.xml", "/robots.txt", "/blogs/rss.xml"]) expect(isLiveInComingSoon(p)).toBe(true);
+    for (const p of ["/locations", "/doctors", "/about", "/book"]) expect(isLiveInComingSoon(p)).toBe(true);
   });
   it("sends other routes home", () => {
-    for (const p of ["/pricing", "/about", "/blogsx"]) expect(isLiveInComingSoon(p)).toBe(false);
+    for (const p of ["/pricing", "/aboutx", "/blogsx"]) expect(isLiveInComingSoon(p)).toBe(false);
   });
 });
 

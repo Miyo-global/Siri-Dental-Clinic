@@ -2,7 +2,7 @@ import {
   bigint, pgTable, text, integer, boolean, timestamp, jsonb, primaryKey, uniqueIndex, index, pgEnum, serial,
 } from "drizzle-orm/pg-core";
 
-export const roleEnum = pgEnum("role", ["writer", "reviewer", "editor", "admin", "owner", "receptionist", "doctor", "marketing"]);
+export const roleEnum = pgEnum("role", ["writer", "reviewer", "editor", "admin", "owner", "receptionist", "doctor", "marketing", "manager", "assistant", "support", "patient"]);
 export const postStatusEnum = pgEnum("post_status", [
   "draft", "in_review", "approved", "scheduled", "published", "archived",
 ]);
@@ -17,6 +17,9 @@ export const user = pgTable("user", {
   role: roleEnum("role").notNull().default("writer"),
   twoFactorEnabled: boolean("two_factor_enabled").default(false),
   active: boolean("active").notNull().default(true),
+  phone: text("phone").unique(),
+  branchIds: jsonb("branch_ids").$type<number[]>().notNull().default([]),
+  prefs: jsonb("prefs").$type<{ theme?: "light" | "dark" | "system"; language?: string; notify?: Record<string, boolean> }>().notNull().default({}),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -208,6 +211,7 @@ export const auditLog = pgTable("audit_log", {
   entityId: text("entity_id"),
   detail: jsonb("detail"),
   ip: text("ip"),
+  channel: text("channel").notNull().default("web"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (t) => [index("audit_created_idx").on(t.createdAt)]);
 
@@ -250,12 +254,27 @@ export const rateLimits = pgTable("rate_limits", {
 
 /* ------------------------------------------------------------------ CRM */
 
-export const leadStageEnum = pgEnum("lead_stage", ["new", "contacted", "qualified", "booked", "won", "lost"]);
+export const leadStageEnum = pgEnum("lead_stage", ["new", "contacted", "qualified", "consultation_booked", "visited", "won", "lost"]);
 export const invoiceStatusEnum = pgEnum("invoice_status", ["draft", "issued", "partially_paid", "paid", "void"]);
 export const planStatusEnum = pgEnum("plan_status", ["proposed", "accepted", "in_progress", "done", "cancelled"]);
 
 export type Utm = { source?: string; medium?: string; campaign?: string; term?: string; content?: string; gclid?: string; fbclid?: string; landing?: string; referrer?: string };
 export type InvoiceItem = { description: string; qty: number; unitPaise: number; discountPaise?: number; gstRate?: number; treatmentId?: number };
+
+export type Consent = { whatsapp?: boolean; sms?: boolean; email?: boolean; marketing?: boolean; treatment?: boolean; updatedAt?: string; by?: string };
+
+export const branches = pgTable("branches", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  address: text("address").notNull(),
+  state: text("state").notNull(),
+  pincode: text("pincode"),
+  phone: text("phone"),
+  hours: text("hours").notNull().default("9:30 AM to 9:00 PM, all days"),
+  active: boolean("active").notNull().default(true),
+  sort: integer("sort").notNull().default(0),
+});
 
 export const doctors = pgTable("doctors", {
   id: serial("id").primaryKey(),
@@ -265,6 +284,8 @@ export const doctors = pgTable("doctors", {
   registrationNo: text("registration_no"),
   userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
   nameConfirmed: boolean("name_confirmed").notNull().default(false),
+  public: boolean("public").notNull().default(false),
+  branchIds: jsonb("branch_ids").$type<number[]>().notNull().default([]),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -296,6 +317,12 @@ export const patients = pgTable("patients", {
   referredBy: text("referred_by"),
   tags: jsonb("tags").$type<string[]>().notNull().default([]),
   whatsappConsent: boolean("whatsapp_consent").notNull().default(false),
+  consent: jsonb("consent").$type<Consent>().notNull().default({}),
+  branchId: integer("branch_id").references(() => branches.id, { onDelete: "set null" }),
+  guardianId: integer("guardian_id"),
+  insurer: text("insurer"),
+  insurancePolicy: text("insurance_policy"),
+  mergedInto: integer("merged_into"),
   status: text("status").notNull().default("active"),
   createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -341,6 +368,11 @@ export const leads = pgTable("leads", {
   valuePaise: integer("value_paise").notNull().default(0),
   touches: integer("touches").notNull().default(1),
   lastContactAt: timestamp("last_contact_at", { withTimezone: true }),
+  branchId: integer("branch_id").references(() => branches.id, { onDelete: "set null" }),
+  campaign: text("campaign"),
+  nextFollowUpAt: timestamp("next_follow_up_at", { withTimezone: true }),
+  firstResponseAt: timestamp("first_response_at", { withTimezone: true }),
+  consent: jsonb("consent").$type<Consent>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("leads_stage_idx").on(t.stage), index("leads_phone_idx").on(t.phone), index("leads_created_idx").on(t.createdAt)]);
@@ -356,6 +388,7 @@ export const messages = pgTable("messages", {
   externalId: text("external_id"),
   authorUserId: text("author_user_id").references(() => user.id, { onDelete: "set null" }),
   readAt: timestamp("read_at", { withTimezone: true }),
+  meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("messages_lead_idx").on(t.leadId), index("messages_patient_idx").on(t.patientId), uniqueIndex("messages_external_idx").on(t.channel, t.externalId)]);
 
@@ -374,6 +407,8 @@ export const invoices = pgTable("invoices", {
   paidPaise: integer("paid_paise").notNull().default(0),
   notes: text("notes"),
   shareToken: text("share_token").unique(),
+  branchId: integer("branch_id").references(() => branches.id, { onDelete: "set null" }),
+  doctorId: integer("doctor_id").references(() => doctors.id, { onDelete: "set null" }),
   createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -383,6 +418,7 @@ export const payments = pgTable("payments", {
   id: serial("id").primaryKey(),
   invoiceId: integer("invoice_id").notNull().references(() => invoices.id, { onDelete: "cascade" }),
   amountPaise: integer("amount_paise").notNull(),
+  kind: text("kind").notNull().default("payment"),
   method: text("method").notNull(),
   reference: text("reference"),
   paidAt: timestamp("paid_at", { withTimezone: true }).notNull().defaultNow(),
@@ -395,6 +431,7 @@ export const webhookEndpoints = pgTable("webhook_endpoints", {
   url: text("url").notNull(),
   secret: text("secret").notNull(),
   events: jsonb("events").$type<string[]>().notNull().default([]),
+  version: text("version").notNull().default("2026-12-01"),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -413,7 +450,7 @@ export const webhookDeliveries = pgTable("webhook_deliveries", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("webhook_deliveries_created_idx").on(t.createdAt)]);
 
-export type AutomationCondition = { field: string; op: "eq" | "neq" | "contains" | "in"; value: string };
+export type AutomationCondition = { field: string; op: "eq" | "neq" | "contains" | "in" | "gte"; value: string };
 export type AutomationAction =
   | { type: "assign"; userId: string }
   | { type: "set_stage"; stage: string }
@@ -422,7 +459,8 @@ export type AutomationAction =
   | { type: "send_email"; subject: string; body: string }
   | { type: "send_sms"; body: string }
   | { type: "notify_staff"; message: string }
-  | { type: "webhook"; url: string };
+  | { type: "webhook"; url: string }
+  | { type: "book_appointment" };
 
 export const automations = pgTable("automations", {
   id: serial("id").primaryKey(),
@@ -446,3 +484,48 @@ export const automationRuns = pgTable("automation_runs", {
   log: jsonb("log").$type<{ action: string; result: string; detail?: string }[]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("automation_runs_created_idx").on(t.createdAt)]);
+
+export const templates = pgTable("templates", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  kind: text("kind").notNull().default("canned"),
+  channel: text("channel").notNull().default("whatsapp"),
+  subject: text("subject"),
+  body: text("body").notNull(),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const campaigns = pgTable("campaigns", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  channel: text("channel").notNull(),
+  templateId: integer("template_id").references(() => templates.id, { onDelete: "set null" }),
+  audience: jsonb("audience").$type<{ kind: "leads" | "patients"; stage?: string; source?: string; branchId?: number }>().notNull(),
+  status: text("status").notNull().default("draft"),
+  sentCount: integer("sent_count").notNull().default(0),
+  skippedCount: integer("skipped_count").notNull().default(0),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const tasks = pgTable("tasks", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  dueAt: timestamp("due_at", { withTimezone: true }),
+  assignedTo: text("assigned_to").references(() => user.id, { onDelete: "set null" }),
+  leadId: integer("lead_id").references(() => leads.id, { onDelete: "cascade" }),
+  patientId: integer("patient_id").references(() => patients.id, { onDelete: "cascade" }),
+  done: boolean("done").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const doctorLeave = pgTable("doctor_leave", {
+  id: serial("id").primaryKey(),
+  doctorId: integer("doctor_id").notNull().references(() => doctors.id, { onDelete: "cascade" }),
+  fromDate: text("from_date").notNull(),
+  toDate: text("to_date").notNull(),
+  reason: text("reason"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

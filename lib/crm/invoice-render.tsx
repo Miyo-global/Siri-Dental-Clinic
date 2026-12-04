@@ -4,7 +4,7 @@ import { BUSINESS } from "@/lib/site";
 import { formatIstDate } from "@/lib/admin/ist";
 import { amountInWords, balance, computeTotals, INVOICE_STATUS, payMethodLabel, type InvoiceStatus } from "./invoice";
 
-export type Clinic = { name: string; legalName: string; gstin: string; address: string; phone: string; email: string; invoicePrefix: string; invoiceFooter: string };
+export type Clinic = { name: string; legalName: string; gstin: string; address: string; phone: string; email: string; invoicePrefix: string; invoiceFooter: string; upiId: string };
 
 export async function getClinic(): Promise<Clinic> {
   const [row] = await db().select({ value: schema.settings.value }).from(schema.settings).where(eq(schema.settings.key, "clinic"));
@@ -19,6 +19,7 @@ export async function getClinic(): Promise<Clinic> {
     email: v.email || "",
     invoicePrefix: (v.invoicePrefix || "SD").replace(/[^A-Za-z0-9-]/g, "") || "SD",
     invoiceFooter: v.invoiceFooter || "Thank you for choosing us. This is a computer generated invoice.",
+    upiId: v.upiId || "",
   };
 }
 
@@ -59,7 +60,7 @@ export async function loadInvoiceView(id: number) {
     subtotalPaise: inv.subtotalPaise, discountPaise: inv.discountPaise, taxPaise: inv.taxPaise, totalPaise: inv.totalPaise, paidPaise: inv.paidPaise,
     balancePaise: balance(inv.totalPaise, inv.paidPaise),
     words: amountInWords(inv.totalPaise),
-    payments: pays.map((x) => ({ id: x.id, amountPaise: x.amountPaise, method: payMethodLabel(x.method), reference: x.reference, paidAt: x.paidAt })),
+    payments: pays.map((x) => ({ id: x.id, kind: x.kind, amountPaise: x.amountPaise, method: payMethodLabel(x.method), reference: x.reference, paidAt: x.paidAt })),
   };
 }
 export type InvoiceView = NonNullable<Awaited<ReturnType<typeof loadInvoiceView>>>;

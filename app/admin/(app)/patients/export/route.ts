@@ -5,6 +5,10 @@ import { sourceLabel } from "@/lib/crm/format";
 import { tableResponse, type Column } from "@/lib/crm/table-export";
 import { ageFromDob } from "@/lib/crm/patient-utils";
 import { patientRows, patientWhere } from "../query";
+import { and, isNull } from "drizzle-orm";
+import { schema } from "@/lib/db";
+import { patientScope } from "@/lib/crm/scope";
+
 
 type Row = Awaited<ReturnType<typeof patientRows>>[number];
 const rs = (paise: number) => (paise / 100).toFixed(2);
@@ -35,7 +39,7 @@ export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
   const f = { q: sp.get("q") ?? undefined, doctor: sp.get("doctor") ?? undefined, status: sp.get("status") ?? undefined, tag: sp.get("tag") ?? undefined };
   const format = sp.get("format") === "xlsx" ? "xlsx" : "csv";
-  const rows = await patientRows(patientWhere(f), { limit: 20000, clinical: false });
+  const rows = await patientRows(and(patientWhere(f), patientScope(s), isNull(schema.patients.mergedInto)), { limit: 20000, clinical: false });
   await audit(s, "patient.export", "patient", undefined, { filter: f, format, rows: rows.length });
   return tableResponse(rows, COLUMNS, "patients", format);
 }

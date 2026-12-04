@@ -10,21 +10,24 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || PROD_ORIGIN).replac
 export const isBeta = SITE_MODE === "beta";
 export const isComingSoon = SITE_MODE === "coming_soon";
 
+// Contact details as published on siridental.com (read 2026-12-04). The street address is the first branch on that list.
 export const BUSINESS = {
   name: "Siri Dental",
-  tagline: "Calm dental care in Hyderabad.",
-  street: "Road No. 00, Placeholder Colony",
-  locality: "Hyderabad",
-  region: "Telangana",
-  postalCode: "500000",
+  tagline: "Calm dental care across Andhra Pradesh and Telangana.",
+  street: "Near Old Palnadu Bus Stand, Palnadu Road",
+  locality: "Narasaraopet",
+  region: "Andhra Pradesh",
+  postalCode: "522601",
   country: "IN",
-  phone: "+91 00000 00000",
-  phoneHref: "tel:+910000000000",
-  whatsapp: "https://wa.me/910000000000",
-  hours: [{ days: "Mon to Sat", time: "10:00 to 20:00" }],
-  openingHoursSpec: [{ dayOfWeek: ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"], opens: "10:00", closes: "20:00" }],
-  geo: { lat: 17.385, lng: 78.4867 },
+  phone: "+91 99667 82031",
+  phoneHref: "tel:+919966782031",
+  email: "info@siridental.com",
+  whatsapp: "https://wa.me/919966782031",
+  hours: [{ days: "All days", time: "9:30 AM to 9:00 PM" }],
+  openingHoursSpec: [{ dayOfWeek: ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"], opens: "09:30", closes: "21:00" }],
+  geo: { lat: 16.2346, lng: 80.0479 },
   sameAs: [] as string[],
+  branches: 15,
 };
 
 export const absUrl = (path = "/") => `${PROD_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
@@ -33,7 +36,7 @@ export const selfUrl = (path = "/") => `${SITE_URL}${path.startsWith("/") ? path
 export function isLiveInComingSoon(pathname: string): boolean {
   if (pathname === "/") return true;
   return [
-    /^\/blogs(\/|$)/, /^\/privacy$/, /^\/terms$/, /^\/medical-disclaimer$/, /^\/treatments$/, /^\/contact$/,
+    /^\/blogs(\/|$)/, /^\/privacy$/, /^\/terms$/, /^\/medical-disclaimer$/, /^\/treatments$/, /^\/contact$/, /^\/locations$/, /^\/doctors$/, /^\/about$/, /^\/book$/,
     /^\/sitemap\.xml$/, /^\/robots\.txt$/, /^\/rss\.xml$/, /^\/manifest\.webmanifest$/,
     /^\/(icon|apple-icon|favicon|opengraph-image)/, /^\/api\//, /^\/_next\//, /^\/assets\//,
   ].some((r) => r.test(pathname));

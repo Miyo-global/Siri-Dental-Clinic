@@ -1,15 +1,18 @@
+import QRCode from "qrcode";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { can } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
+import { canSeePatient } from "@/lib/crm/scope";
+
 import { formatIst, istDayKey } from "@/lib/admin/ist";
 import { selfUrl } from "@/lib/site";
 import { rupees } from "@/lib/crm/format";
-import { PAY_METHODS } from "@/lib/crm/invoice";
+import { PAY_METHODS, upiLink } from "@/lib/crm/invoice";
 import { loadInvoiceView } from "@/lib/crm/invoice-render";
-import { issueInvoice, recordPayment, voidInvoice } from "../../../_actions/invoices";
+import { issueInvoice, recordPayment, refundPayment, voidInvoice } from "../../../_actions/invoices";
 import { ActionForm } from "../../../_components/ActionForm";
-import { Denied, PageHead } from "../../../_components/ui";
+import { Denied, PageHead, Pill } from "../../../_components/ui";
 import { InvoiceStatusPill } from "../StatusPill";
 import { InvoiceToolbar } from "./InvoiceToolbar";
 import css from "../invoices.module.css";
@@ -23,9 +26,13 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   if (!Number.isInteger(id) || id <= 0) notFound();
   const v = await loadInvoiceView(id);
   if (!v) notFound();
+  if (!(await canSeePatient(s, v.patient.id))) return <Denied what="this invoice" />;
   const canEdit = can(s.role, "invoices.edit");
   const isDraft = v.status === "draft";
   const payable = canEdit && (v.status === "issued" || v.status === "partially_paid");
+  const upi = v.clinic.upiId && payable && v.balancePaise > 0
+    ? { svg: await QRCode.toString(upiLink({ pa: v.clinic.upiId, pn: v.clinic.name, paise: v.balancePaise, note: v.number }), { type: "svg", margin: 1, width: 132 }) }
+    : null;
   const shareUrl = v.shareToken && !isDraft && v.status !== "void" ? selfUrl(`/api/invoices/share/${v.shareToken}`) : null;
 
   return (
@@ -46,7 +53,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             )}
           </>}
         />
-        <InvoiceToolbar id={id} fileBase={v.fileBase} shareUrl={shareUrl} phone={v.patient.phone} patientName={v.patient.name} number={v.number} total={rupees(v.totalPaise)} />
+        <InvoiceToolbar id={id} fileBase={v.fileBase} shareUrl={shareUrl} phone={v.patient.phone} email={v.patient.email} patientName={v.patient.name} number={v.number} total={rupees(v.totalPaise)} />
       </div>
 
       <article className={`card ${css.doc}`} aria-label="Invoice">
@@ -93,6 +100,12 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         </dl>
         <p className={css.words}>Amount in words: {v.words}</p>
         {v.notes && <section><p className="eyebrow">Notes</p><p style={{ whiteSpace: "pre-wrap" }}>{v.notes}</p></section>}
+        {upi && (
+          <section className={css.upi} aria-label="Pay by UPI">
+            <span dangerouslySetInnerHTML={{ __html: upi.svg }} />
+            <div><p className="eyebrow">Scan to pay by UPI</p><p>{rupees(v.balancePaise)} to {v.clinic.upiId}</p><p className={css.muted}>Any UPI app. Reference {v.number}.</p></div>
+          </section>
+        )}
         <p className={css.footer}>{v.clinic.invoiceFooter}</p>
       </article>
 
@@ -102,8 +115,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           {v.payments.length === 0 ? <p className="meta">No payments recorded.</p> : (
             <div className="table-wrap">
               <table className="table">
-                <thead><tr><th scope="col">Date</th><th scope="col">Method</th><th scope="col">Reference</th><th scope="col" className="num">Amount</th></tr></thead>
-                <tbody>{v.payments.map((p) => <tr key={p.id}><td className="meta">{formatIst(p.paidAt)}</td><td>{p.method}</td><td>{p.reference || "-"}</td><td className="num">{rupees(p.amountPaise)}</td></tr>)}</tbody>
+                <thead><tr><th scope="col">Date</th><th scope="col">Kind</th><th scope="col">Method</th><th scope="col">Reference</th><th scope="col" className="num">Amount</th></tr></thead>
+                <tbody>{v.payments.map((p) => <tr key={p.id}><td className="meta">{formatIst(p.paidAt)}</td><td>{p.kind === "refund" ? <Pill tone="warning" icon="↺">Refund</Pill> : p.kind === "deposit" ? "Deposit" : "Payment"}</td><td>{p.method}</td><td>{p.reference || "-"}</td><td className="num">{rupees(p.amountPaise)}</td></tr>)}</tbody>
               </table>
             </div>
           )}
@@ -115,6 +128,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                 <label className="field"><span>Method</span>
                   <select name="method" required defaultValue="cash">{PAY_METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
                 </label>
+                <label className="field"><span>Kind</span><select name="kind" defaultValue="payment"><option value="payment">Payment</option><option value="deposit">Advance deposit</option></select></label>
                 <label className="field"><span>Reference (UPI or card ref, optional)</span><input name="reference" maxLength={120} /></label>
                 <label className="field"><span>Date</span><input name="date" type="date" required defaultValue={istDayKey(new Date())} max={istDayKey(new Date())} /></label>
               </div>
@@ -122,6 +136,21 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             </ActionForm>
           )}
         </section>
+        {can(s.role, "invoices.void") && v.paidPaise > 0 && (
+          <section className="card stack" aria-labelledby="ref-h">
+            <h2 id="ref-h">Refund</h2>
+            <p className="sub">Records money given back. The paid total and status update on their own.</p>
+            <ActionForm action={refundPayment} success="Refund recorded." reset confirm="Record this refund?" label="Refund">
+              <input type="hidden" name="invoiceId" value={id} />
+              <div className="form-grid">
+                <label className="field"><span>Amount (₹)</span><input name="amount" inputMode="decimal" required defaultValue={(v.paidPaise / 100).toFixed(2)} /></label>
+                <label className="field"><span>Method</span><select name="method" defaultValue="upi">{PAY_METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>
+                <label className="field span-2"><span>Reason</span><input name="reason" required minLength={3} maxLength={300} /></label>
+              </div>
+              <p><button className="btn">Record refund</button></p>
+            </ActionForm>
+          </section>
+        )}
         {can(s.role, "invoices.void") && v.status !== "void" && (
           <section className="card stack" aria-labelledby="void-h">
             <h2 id="void-h">Void invoice</h2>

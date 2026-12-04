@@ -29,6 +29,13 @@
       "when": 1796406607074,
       "tag": "0003_crm",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796408439584,
+      "tag": "0004_streamline",
+      "breakpoints": true
     }
   ]
 }

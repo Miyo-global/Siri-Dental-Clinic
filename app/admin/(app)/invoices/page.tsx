@@ -6,6 +6,7 @@ import { requireStaff } from "@/lib/admin/guard";
 import { istDayKey, istMonthRange } from "@/lib/admin/ist";
 import { rupees } from "@/lib/crm/format";
 import { balance, INVOICE_STATUS } from "@/lib/crm/invoice";
+import { patientScope } from "@/lib/crm/scope";
 import { Denied, Empty, PageHead } from "../../_components/ui";
 import { InvoiceStatusPill } from "./StatusPill";
 import { invoiceRows, invoiceWhere, type InvoiceFilter } from "./query";
@@ -23,17 +24,20 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const today = istDayKey(new Date());
   const month = today.slice(0, 7);
   const { from: mFrom, to: mTo } = istMonthRange(month);
-  const where = invoiceWhere(sp);
+  const scope = patientScope(s);
+  const where = and(invoiceWhere(sp), scope);
+  // Totals for a scoped person (doctor, assistant) count only their own patients.
+  const mine = scope ? sql`${invoices.patientId} in (select ${patients.id} from ${patients} where ${scope})` : undefined;
 
   const [rows, [{ n }], [issued], [collected], [outstanding]] = await Promise.all([
-    invoiceRows(sp, PER, (page - 1) * PER),
+    invoiceRows(sp, PER, (page - 1) * PER, scope),
     db().select({ n: sql<number>`count(*)::int` }).from(invoices).innerJoin(patients, eq(patients.id, invoices.patientId)).where(where),
     db().select({ n: sql<number>`count(*)::int`, sum: sql<number>`coalesce(sum(${invoices.totalPaise}), 0)::bigint` }).from(invoices)
-      .where(and(inArray(invoices.status, ["issued", "partially_paid", "paid"]), gte(invoices.issueDate, `${month}-01`), lt(invoices.issueDate, `${month}-32`))),
+      .where(and(mine, inArray(invoices.status, ["issued", "partially_paid", "paid"]), gte(invoices.issueDate, `${month}-01`), lt(invoices.issueDate, `${month}-32`))),
     db().select({ sum: sql<number>`coalesce(sum(${payments.amountPaise}), 0)::bigint` }).from(payments)
-      .innerJoin(invoices, eq(invoices.id, payments.invoiceId)).where(and(gte(payments.paidAt, mFrom), lt(payments.paidAt, mTo), sql`${invoices.status} <> 'void'`)),
+      .innerJoin(invoices, eq(invoices.id, payments.invoiceId)).where(and(mine, gte(payments.paidAt, mFrom), lt(payments.paidAt, mTo), sql`${invoices.status} <> 'void'`)),
     db().select({ n: sql<number>`count(*)::int`, sum: sql<number>`coalesce(sum(${invoices.totalPaise} - ${invoices.paidPaise}), 0)::bigint` }).from(invoices)
-      .where(inArray(invoices.status, ["issued", "partially_paid"])),
+      .where(and(mine, inArray(invoices.status, ["issued", "partially_paid"]))),
   ]);
   const pages = Math.max(1, Math.ceil(n / PER));
   const qs = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v && k !== "page") as [string, string][]).toString();

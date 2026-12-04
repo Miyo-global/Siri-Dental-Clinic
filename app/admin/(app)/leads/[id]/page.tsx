@@ -5,10 +5,10 @@ import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
-import { formatIst } from "@/lib/admin/ist";
-import { LEAD_SOURCES, LEAD_STAGES, sourceLabel, stageLabel } from "@/lib/crm/format";
+import { formatIst, utcToIstLocal } from "@/lib/admin/ist";
+import { LEAD_SOURCES, LEAD_STAGES, responseTime, sourceLabel, stageLabel } from "@/lib/crm/format";
 import type { Utm } from "@/lib/db/schema";
-import { addLeadNote, assignLead, convertLead, setStage, updateLead } from "../../../_actions/leads";
+import { addLeadNote, assignLead, convertLead, setStage, updateLead, updateLeadPlan } from "../../../_actions/leads";
 import { ActionForm } from "../../../_components/ActionForm";
 import { SoonButton } from "../../../_components/Soon";
 import { Denied, PageHead, Pill } from "../../../_components/ui";
@@ -32,6 +32,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     db().select({ m: messages, author: user.name }).from(messages).leftJoin(user, eq(user.id, messages.authorUserId)).where(eq(messages.leadId, leadId)).orderBy(asc(messages.createdAt)).limit(300),
     db().select({ id: user.id, name: user.name, role: user.role }).from(user).where(eq(user.active, true)).orderBy(user.name),
   ]);
+  const branchList = await db().select({ id: schema.branches.id, name: schema.branches.name }).from(schema.branches).orderBy(asc(schema.branches.sort));
   if (!l) notFound();
   const lead = l.lead;
   const edit = can(s.role, "leads.edit");
@@ -105,12 +106,35 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             )}
           </section>
 
+          <section className="card stack" aria-labelledby="plan-h">
+            <h2 id="plan-h">Follow-up and consent</h2>
+            <ActionForm action={updateLeadPlan} success="Saved.">
+              <input type="hidden" name="id" value={lead.id} />
+              <fieldset className="bare form-grid" disabled={!edit}>
+                <label className="field"><span>Branch</span>
+                  <select name="branchId" defaultValue={lead.branchId ?? ""}><option value="">Not set</option>{branchList.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+                </label>
+                <label className="field"><span>Campaign</span><input name="campaign" maxLength={120} defaultValue={lead.campaign ?? lead.utm.campaign ?? ""} placeholder="Dental camp, Diwali offer" /></label>
+                <label className="field span-2"><span>Next follow-up (IST)</span><input name="nextFollowUp" type="datetime-local" defaultValue={lead.nextFollowUpAt ? utcToIstLocal(lead.nextFollowUpAt).slice(0, 16) : ""} /></label>
+                <fieldset className="field span-2 checklist"><legend>Consent to contact</legend>
+                  <label className="check"><input type="checkbox" name="cWhatsapp" defaultChecked={!!lead.consent?.whatsapp} /> WhatsApp</label>
+                  <label className="check"><input type="checkbox" name="cSms" defaultChecked={!!lead.consent?.sms} /> SMS</label>
+                  <label className="check"><input type="checkbox" name="cEmail" defaultChecked={!!lead.consent?.email} /> Email</label>
+                  <label className="check"><input type="checkbox" name="cMarketing" defaultChecked={!!lead.consent?.marketing} /> Offers and campaigns</label>
+                  {lead.consent?.updatedAt && <span className="meta">Last changed {formatIst(new Date(lead.consent.updatedAt))} by {lead.consent.by}</span>}
+                </fieldset>
+              </fieldset>
+              {edit && <div className="row"><button className="btn">Save follow-up</button></div>}
+            </ActionForm>
+          </section>
+
           <section className="card stack" aria-labelledby="src-h">
             <h2 id="src-h">Where they came from</h2>
             <dl className={css.dl}>
               <dt>Source</dt><dd>{sourceLabel(lead.source)}</dd>
               {utm.map(([k, label]) => <Fragment key={k}><dt>{label}</dt><dd>{lead.utm[k]}</dd></Fragment>)}
               <dt>Last contact</dt><dd>{formatIst(lead.lastContactAt) || "None"}</dd>
+              <dt>First reply</dt><dd>{lead.firstResponseAt ? `${formatIst(lead.firstResponseAt)} (${responseTime(lead.createdAt, lead.firstResponseAt)})` : "Not yet"}</dd>
             </dl>
             {utm.length === 0 && <p className="meta">No campaign tags were captured for this lead.</p>}
           </section>

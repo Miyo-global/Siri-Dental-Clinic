@@ -13,10 +13,11 @@ export const metadata = { title: "Overview", robots: { index: false, follow: fal
 
 const { posts, auditLog } = schema;
 
-export default async function Overview() {
+export default async function Overview({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
   const s = await requireStaff();
   const crm = can(s.role, "crm.view");
-  if (!usesBlog(s.role)) return <CrmOverview role={s.role} name={s.name} />;
+  const { branch } = await searchParams;
+  if (!usesBlog(s.role)) return <CrmOverview s={s} branch={branch} />;
   after(() => publishDueScheduled().catch((e) => console.error("[scheduler]", e)));
   const [counts, recent, scheduled, review] = await Promise.all([
     db().select({ status: posts.status, n: sql<number>`count(*)::int` }).from(posts).groupBy(posts.status),
@@ -27,7 +28,7 @@ export default async function Overview() {
   const by = Object.fromEntries(counts.map((c) => [c.status, c.n]));
   return (
     <>
-      {crm ? <CrmOverview role={s.role} name={s.name} /> : (
+      {crm ? <CrmOverview s={s} branch={branch} /> : (
         <PageHead eyebrow="Editorial console" title={`Welcome back, ${s.name.split(" ")[0]}`} sub="What needs attention across the blog today."
           actions={<Link href="/admin/posts/new" className="btn primary">Create new post</Link>} />
       )}

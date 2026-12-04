@@ -20,13 +20,13 @@ export function invoiceWhere(f: InvoiceFilter): SQL | undefined {
   return c.length ? and(...c) : undefined;
 }
 
-export function invoiceRows(f: InvoiceFilter, limit: number, offset = 0) {
+export function invoiceRows(f: InvoiceFilter, limit: number, offset = 0, scope?: SQL) {
   return db().select({
     id: invoices.id, number: invoices.number, issueDate: invoices.issueDate, dueDate: invoices.dueDate, status: invoices.status,
     totalPaise: invoices.totalPaise, paidPaise: invoices.paidPaise, taxPaise: invoices.taxPaise,
     patientId: patients.id, patientName: patients.name, patientCode: patients.code, patientPhone: patients.phone,
   }).from(invoices).innerJoin(patients, eq(patients.id, invoices.patientId))
-    .where(invoiceWhere(f)).orderBy(desc(invoices.issueDate), desc(invoices.id)).limit(limit).offset(offset);
+    .where(and(invoiceWhere(f), scope)).orderBy(desc(invoices.issueDate), desc(invoices.id)).limit(limit).offset(offset);
 }
 
 /** Patients for the editor select: search matches (code, phone, name) or the 50 most recent, plus the chosen one. */

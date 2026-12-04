@@ -5,13 +5,13 @@ import { JsonLd } from "@/components/JsonLd";
 import { BookButton, LeadForm } from "@/components/site/LeadForm";
 import styles from "@/components/site/site.module.css";
 import { breadcrumbJsonLd, buildMetadata } from "@/lib/seo";
-import { MAPS_HREF, WHATSAPP_HREF } from "@/lib/services";
+import { WHATSAPP_HREF } from "@/lib/services";
 import { BUSINESS } from "@/lib/site";
 
 export const metadata: Metadata = buildMetadata({
   title: "Contact Siri Dental",
   path: "/contact",
-  description: "Contact Siri Dental in Hyderabad. Send an enquiry, call or WhatsApp us, and find our address and opening hours. We will call you back soon.",
+  description: "Contact Siri Dental across Andhra Pradesh and Telangana. Send an enquiry, call or WhatsApp us, and find our address and opening hours. We will call you back soon.",
 });
 
 export default function ContactPage() {
@@ -26,12 +26,12 @@ export default function ContactPage() {
             <h1 className={styles.h1}>Talk to us.</h1>
             <p className={styles.lede}>Send us a note about what you need and we will call you back. No pressure, and no question is too small.</p>
             <div className={styles.details}>
-              <div><span className="mono">Address</span><address>{BUSINESS.street}<br />{BUSINESS.locality}, {BUSINESS.region} {BUSINESS.postalCode}</address></div>
+              <div><span className="mono">Branches</span><b><a href="/locations">{BUSINESS.branches} branches in Andhra Pradesh and Telangana</a></b></div>
+              <div><span className="mono">Email</span><b><a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a></b></div>
               <div><span className="mono">Call</span><b><a href={BUSINESS.phoneHref}>{BUSINESS.phone}</a></b></div>
               <div><span className="mono">Hours</span>{BUSINESS.hours.map((h) => <b key={h.days}>{h.days}, {h.time}</b>)}</div>
               <div className={styles.row}>
                 <a className="btn btn-ghost" href={WHATSAPP_HREF} rel="noopener noreferrer">Message us on WhatsApp</a>
-                <a className="btn btn-ghost" href={MAPS_HREF} target="_blank" rel="noopener noreferrer">Open in Maps</a>
                 <BookButton />
               </div>
             </div>

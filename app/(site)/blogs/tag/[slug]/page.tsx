@@ -13,7 +13,7 @@ export const generateStaticParams = async () => [];
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const t = await getTag((await params).slug);
   if (!t) return {};
-  const desc = t.description || `Every Siri Dental article about ${t.name.toLowerCase()}, written in plain language by our Hyderabad team and reviewed by a dentist before it is published.`;
+  const desc = t.description || `Every Siri Dental article about ${t.name.toLowerCase()}, written in plain language by our dental team and reviewed by a dentist before it is published.`;
   return buildMetadata({ title: `${t.name}: articles and guides`, description: desc, path: `/blogs/tag/${t.slug}` });
 }
 

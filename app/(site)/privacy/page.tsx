@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/LegalPage";
 import { buildMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = buildMetadata({ title: "Privacy policy", path: "/privacy", description: "How Siri Dental in Hyderabad collects, uses and protects your personal data, including email sign-ups and WhatsApp messages, under India's DPDP Act, 2023." });
+export const metadata: Metadata = buildMetadata({ title: "Privacy policy", path: "/privacy", description: "How Siri Dental across Andhra Pradesh and Telangana collects, uses and protects your personal data, including email sign-ups and WhatsApp messages, under India's DPDP Act, 2023." });
 
 export default function Privacy() {
   return (

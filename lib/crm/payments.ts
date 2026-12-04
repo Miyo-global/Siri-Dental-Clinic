@@ -2,7 +2,8 @@ import { after } from "next/server";
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { emit } from "./events";
+import { emit, type CrmEvent } from "./events";
+import { selfUrl } from "@/lib/site";
 import { statusAfterPayment } from "./invoice";
 
 const { invoices, payments } = schema;
@@ -17,7 +18,10 @@ export async function syncInvoicePaid(invoiceId: number): Promise<{ reachedPaid:
   return { reachedPaid: status === "paid" && inv.status !== "paid", paidPaise: paid, totalPaise: inv.totalPaise, status };
 }
 
-export function emitLater(event: "invoice.paid" | "invoice.issued" | "invoice.voided", data: Record<string, unknown>) {
+/** Public link to the invoice PDF, used in WhatsApp and email messages. */
+export const invoiceShareUrl = (token: string | null | undefined) => (token ? selfUrl(`/api/invoices/share/${token}`) : undefined);
+
+export function emitLater(event: CrmEvent, data: Record<string, unknown>) {
   try { after(() => emit(event, data)); } catch { void emit(event, data); }
 }
 
@@ -31,7 +35,7 @@ export async function applyRazorpayPayment(input: { invoiceId?: number; invoiceN
   if (!Number.isInteger(input.amountPaise) || input.amountPaise <= 0) return { ok: false, error: "bad amount" };
   const where = input.invoiceId ? eq(invoices.id, input.invoiceId) : input.invoiceNumber ? eq(invoices.number, input.invoiceNumber) : null;
   if (!where) return { ok: false, error: "missing invoice" };
-  const [inv] = await db().select({ id: invoices.id, number: invoices.number, status: invoices.status, patientId: invoices.patientId }).from(invoices).where(where);
+  const [inv] = await db().select({ id: invoices.id, number: invoices.number, status: invoices.status, patientId: invoices.patientId, shareToken: invoices.shareToken }).from(invoices).where(where);
   if (!inv) return { ok: false, error: "invoice not found" };
   if (inv.status === "void" || inv.status === "draft") return { ok: false, error: `invoice is ${inv.status}` };
 
@@ -41,6 +45,6 @@ export async function applyRazorpayPayment(input: { invoiceId?: number; invoiceN
 
   const r = await syncInvoicePaid(inv.id);
   await audit(null, "invoice.payment", "invoice", inv.id, { method: "razorpay", reference: input.reference, amountPaise: input.amountPaise });
-  if (r?.reachedPaid) emitLater("invoice.paid", { id: inv.id, number: inv.number, patientId: inv.patientId, totalPaise: r.totalPaise, paidPaise: r.paidPaise });
+  if (r?.reachedPaid) emitLater("invoice.paid", { id: inv.id, number: inv.number, patientId: inv.patientId, totalPaise: r.totalPaise, paidPaise: r.paidPaise, pdfUrl: invoiceShareUrl(inv.shareToken) });
   return { ok: true, invoiceId: inv.id, duplicate: false, status: r?.status ?? inv.status };
 }

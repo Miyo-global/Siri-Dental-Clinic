@@ -4,8 +4,8 @@ import { useState } from "react";
 import { toast } from "../../../_components/toast";
 import css from "../invoices.module.css";
 
-export function InvoiceToolbar({ id, fileBase, shareUrl, phone, patientName, number, total }: {
-  id: number; fileBase: string; shareUrl: string | null; phone: string | null; patientName: string; number: string; total: string;
+export function InvoiceToolbar({ id, fileBase, shareUrl, phone, email, patientName, number, total }: {
+  id: number; fileBase: string; shareUrl: string | null; phone: string | null; email?: string | null; patientName: string; number: string; total: string;
 }) {
   const [busy, setBusy] = useState(false);
   const dl = (f: string) => `/admin/invoices/${id}/download?format=${f}`;
@@ -45,7 +45,8 @@ export function InvoiceToolbar({ id, fileBase, shareUrl, phone, patientName, num
       <a className="btn ghost" href={dl("docx")} download>DOCX</a>
       {shareUrl && <>
         <button type="button" className="btn" onClick={share} disabled={busy} aria-busy={busy}>{busy ? "Preparing" : "Share"}</button>
-        <a className="btn ghost" href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        {digits && <a className="btn ghost" href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+        {email && <a className="btn ghost" href={`mailto:${email}?subject=${encodeURIComponent(`Invoice ${number} from Siri Dental`)}&body=${encodeURIComponent(message)}`}>Email</a>}
         <button type="button" className="btn ghost" onClick={copy}>Copy link</button>
       </>}
     </div>

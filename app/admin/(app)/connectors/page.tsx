@@ -1,7 +1,11 @@
 import { headers } from "next/headers";
 import { can } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
-import { CONNECTORS, connectorStatus } from "@/lib/crm/connectors";
+import { eq } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
+import { CONNECTORS, connectorStatus, TOGGLES_KEY } from "@/lib/crm/connectors";
+import { setConnectorEnabled } from "../../_actions/webhooks";
+import { ActionForm } from "../../_components/ActionForm";
 import { sourceLabel } from "@/lib/crm/format";
 import { SoonButton } from "../../_components/Soon";
 import { Denied, PageHead, Pill } from "../../_components/ui";
@@ -14,6 +18,8 @@ export default async function Connectors() {
   const s = await requireStaff();
   if (!can(s.role, "connectors.manage")) return <Denied what="connectors" />;
   const h = await headers();
+  const [tg] = await db().select({ v: schema.settings.value }).from(schema.settings).where(eq(schema.settings.key, TOGGLES_KEY));
+  const toggles = (tg?.v as Record<string, boolean> | undefined) ?? {};
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host") ?? "www.siridental.clinic"}`;
 
   return (
@@ -23,11 +29,12 @@ export default async function Connectors() {
         {CONNECTORS.map((c) => {
           const st = connectorStatus(c);
           return (
-            <section key={c.id} className={`card ${st.state === "soon" ? "soon-card" : ""}`} aria-labelledby={`c-${c.id}`}>
+            <section key={c.id} className={`card ${st.state === "soon" || st.state === "awaiting" ? "soon-card" : ""}`} aria-labelledby={`c-${c.id}`}>
               <div className="row between">
                 <h2 id={`c-${c.id}`}>{c.name}</h2>
                 {st.state === "connected" ? <Pill tone="success" icon="●">{c.kind === "builtin" ? "Built in" : "Connected"}</Pill>
                   : st.state === "soon" ? <Pill tone="info" icon="◷">Coming soon</Pill>
+                  : st.state === "awaiting" ? <Pill tone="info" icon="◷">Awaiting vendor access</Pill>
                   : <Pill tone="warning" icon="○">Not connected</Pill>}
               </div>
               <p>{c.does}</p>
@@ -53,7 +60,14 @@ export default async function Connectors() {
                   <p className="meta">Set the missing variables in Vercel (Project, Settings, Environment Variables), then redeploy.</p>
                 </div>
               )}
-              {st.state === "soon" && <SoonButton what="connector">Connect</SoonButton>}
+              {(st.state === "soon" || st.state === "awaiting") && <SoonButton what="connector">Connect</SoonButton>}
+              {(c.kind === "env" || c.id === "zapier") && (
+                <ActionForm action={setConnectorEnabled} success={toggles[c.id] === false ? `${c.name} switched on.` : `${c.name} switched off.`} className="inline">
+                  <input type="hidden" name="id" value={c.id} /><input type="hidden" name="on" value={toggles[c.id] === false ? "1" : "0"} />
+                  <span className="meta">{toggles[c.id] === false ? "Switched off: incoming data is logged and ignored." : "Switched on."}</span>
+                  <button className="btn sm">{toggles[c.id] === false ? "Switch on" : "Switch off"}</button>
+                </ActionForm>
+              )}
             </section>
           );
         })}

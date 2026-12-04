@@ -1,8 +1,9 @@
-export const ROLES = ["owner", "admin", "receptionist", "doctor", "marketing", "editor", "reviewer", "writer"] as const;
+export const ROLES = ["owner", "admin", "manager", "receptionist", "doctor", "assistant", "marketing", "support", "patient", "editor", "reviewer", "writer"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABEL: Record<Role, string> = {
-  owner: "Owner", admin: "Admin", receptionist: "Receptionist", doctor: "Doctor", marketing: "Marketing",
+  owner: "Owner", admin: "Admin", manager: "Manager", receptionist: "Receptionist", doctor: "Doctor", assistant: "Assistant",
+  marketing: "Marketing", support: "Streamline OS support", patient: "Patient",
   editor: "Editor", reviewer: "Reviewer", writer: "Writer",
 };
 
@@ -14,7 +15,7 @@ const BLOG_EDITOR = [
 const CRM_ALL = [
   "crm.view", "patients.view", "patients.edit", "patients.clinical", "leads.view", "leads.edit", "inbox.use",
   "invoices.view", "invoices.edit", "invoices.void", "reports.view", "automations.manage", "webhooks.manage",
-  "connectors.manage", "crm.settings",
+  "connectors.manage", "crm.settings", "patients.all", "campaigns.manage",
 ] as const;
 
 export type Action =
@@ -26,9 +27,21 @@ const EVERYTHING: Action[] = [...BLOG_EDITOR, ...CRM_ALL, "settings.manage", "us
 const MATRIX: Record<Role, readonly Action[]> = {
   owner: EVERYTHING,
   admin: EVERYTHING,
-  receptionist: ["crm.view", "patients.view", "patients.edit", "leads.view", "leads.edit", "inbox.use", "invoices.view", "invoices.edit"],
+  // Manager runs the clinic day to day: no clinical notes, no integrations.
+  manager: ["crm.view", "patients.view", "patients.edit", "patients.all", "leads.view", "leads.edit", "inbox.use", "invoices.view",
+    "invoices.edit", "invoices.void", "reports.view", "automations.manage", "campaigns.manage", "crm.settings", "users.manage", "audit.view"],
+  // Receptionist: every patient, never clinical notes.
+  receptionist: ["crm.view", "patients.view", "patients.edit", "patients.all", "leads.view", "leads.edit", "inbox.use", "invoices.view", "invoices.edit"],
+  // Doctor: clinical access, own patients only (no patients.all).
   doctor: ["crm.view", "patients.view", "patients.edit", "patients.clinical", "invoices.view"],
-  marketing: ["crm.view", "leads.view", "leads.edit", "inbox.use", "reports.view", "automations.manage", ...BLOG_EDITOR],
+  // Assistant: chairside help for the doctors they work with, no clinical notes.
+  assistant: ["crm.view", "patients.view"],
+  // Marketing: leads and campaigns, no clinical data and no patient records.
+  marketing: ["crm.view", "leads.view", "leads.edit", "inbox.use", "reports.view", "automations.manage", "campaigns.manage", ...BLOG_EDITOR],
+  // Vendor support: read only, every page view is written to the audit log.
+  support: ["crm.view", "leads.view", "reports.view", "invoices.view", "audit.view"],
+  // Patient portal is a shell for now.
+  patient: [],
   editor: [...BLOG_EDITOR, "audit.view"],
   reviewer: ["post.create", "post.edit_own", "post.submit", "post.review", "post.approve", "media.upload", "feedback.view"],
   writer: BLOG_WRITER,
@@ -38,6 +51,9 @@ export function can(role: Role | null | undefined, action: Action): boolean {
   if (!role) return false;
   return MATRIX[role]?.includes(action) ?? false;
 }
+
+/** Roles whose every page view is written to the audit log. */
+export const AUDIT_EVERY_VIEW: readonly Role[] = ["support"];
 
 /** True when the role has any blog studio power, so the blog menu should show. */
 export const usesBlog = (role: Role) => can(role, "post.create");

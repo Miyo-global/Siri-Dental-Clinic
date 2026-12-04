@@ -31,12 +31,15 @@ export async function proxy(req: NextRequest) {
 
   if (isAdminHost(host)) {
     let res: NextResponse;
+    // The admin layout reads this to log page views for roles that must be audited.
+    const fwd = new Headers(req.headers);
+    fwd.set("x-adm-path", (pathname.startsWith("/admin") ? pathname : `/admin${pathname === "/" ? "" : pathname}`) + req.nextUrl.search);
     if (pathname === "/robots.txt" || isApi || pathname.startsWith("/admin") || pathname.startsWith("/_next")) {
-      res = NextResponse.next();
+      res = NextResponse.next({ request: { headers: fwd } });
     } else {
       const url = req.nextUrl.clone();
       url.pathname = `/admin${pathname === "/" ? "" : pathname}`;
-      res = NextResponse.rewrite(url);
+      res = NextResponse.rewrite(url, { request: { headers: fwd } });
     }
     res.headers.set("X-Robots-Tag", NOINDEX);
     return res;
