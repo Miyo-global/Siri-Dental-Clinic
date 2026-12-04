@@ -15,7 +15,11 @@ export function MarkRead({ kind, id }: { kind: "lead" | "patient"; id: number })
   return null;
 }
 
-export function ReplyForm({ kind, id, hasPhone, hasEmail }: { kind: "lead" | "patient"; id: number; hasPhone: boolean; hasEmail: boolean }) {
+export function ReplyForm({ kind, id, hasPhone, hasEmail, canned = [], draft = null }: {
+  kind: "lead" | "patient"; id: number; hasPhone: boolean; hasEmail: boolean;
+  canned?: { id: number; name: string; body: string }[]; draft?: string | null;
+}) {
+  const [body, setBody] = useState("");
   const router = useRouter();
   const [pending, start] = useTransition();
   const [channel, setChannel] = useState(hasPhone ? "whatsapp" : hasEmail ? "email" : "note");
@@ -37,6 +41,7 @@ export function ReplyForm({ kind, id, hasPhone, hasEmail }: { kind: "lead" | "pa
             else if (r.status === "failed") toast(`Could not send${r.error ? `: ${r.error}` : ""}. The reply is saved in the thread.`, "error");
             else toast("Note saved.", "success");
             form.reset();
+            setBody("");
             setChannel(hasPhone ? "whatsapp" : hasEmail ? "email" : "note");
             router.refresh();
           } catch {
@@ -59,7 +64,21 @@ export function ReplyForm({ kind, id, hasPhone, hasEmail }: { kind: "lead" | "pa
           </label>
           {channel === "email" && <label className="field"><span>Subject</span><input name="subject" maxLength={200} placeholder="Message from Siri Dental" /></label>}
         </div>
-        <label className="field"><span>{channel === "note" ? "Note" : "Message"}</span><textarea name="body" rows={3} maxLength={4000} required /></label>
+        {(canned.length > 0 || draft) && (
+          <div className="row wrap">
+            {canned.length > 0 && (
+              <label className="field"><span>Canned reply</span>
+                <select value="" onChange={(e) => { const t = canned.find((c) => String(c.id) === e.target.value); if (t) setBody(t.body); }}>
+                  <option value="">Insert a template</option>
+                  {canned.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+            )}
+            {draft && <button type="button" className="btn sm" onClick={() => setBody(draft)}>Suggest a reply</button>}
+          </div>
+        )}
+        <label className="field"><span>{channel === "note" ? "Note" : "Message"}</span><textarea name="body" rows={3} maxLength={4000} required value={body} onChange={(e) => setBody(e.target.value)} /></label>
+        {draft && body === draft && <p className="meta" role="status">Suggested draft. Read and edit it before you send.</p>}
         <div className="row"><button className="btn primary">{channel === "note" ? "Save note" : "Send"}</button></div>
       </fieldset>
     </form>
