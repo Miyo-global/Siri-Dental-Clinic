@@ -23,7 +23,7 @@ export default async function LeadDashboard({ searchParams }: { searchParams: Pr
   const where = and(gte(leads.createdAt, since), branch ? eq(leads.branchId, branch) : undefined);
   const reply = sql<number | null>`percentile_cont(0.5) within group (order by extract(epoch from (${leads.firstResponseAt} - ${leads.createdAt})))`;
   // Revenue: paid amount on invoices of patients these leads became.
-  const revenue = sql<number>`coalesce((select sum(${invoices.paidPaise}) from ${invoices} where ${invoices.patientId} = any(array_agg(${leads.patientId})) and ${invoices.status} <> 'void'), 0)::bigint`;
+  const revenue = sql<number>`coalesce((select sum(${invoices.paidPaise}) from ${invoices} where ${invoices.patientId} = any(array_agg("leads"."patient_id")) and ${invoices.status} <> 'void'), 0)::bigint`;
 
   const [bySource, byStage, brs] = await Promise.all([
     db().select({
@@ -52,12 +52,12 @@ export default async function LeadDashboard({ searchParams }: { searchParams: Pr
         {(branch || days !== "30") && <Link className="btn ghost" href="/admin/leads/dashboard">Reset</Link>}
       </form>
       <section className="kpis" aria-label="Totals">
-        <div className="card kpi"><span className="meta">Leads</span><strong>{total}</strong></div>
-        <div className="card kpi"><span className="meta">Became patients</span><strong>{won}</strong><span className="meta">{pct(won, total)}% conversion</span></div>
-        <div className="card kpi"><span className="meta">Collected from these leads</span><strong>{rupees(rev)}</strong></div>
+        <div className="card kpi"><span className="eyebrow">Leads</span><strong>{total}</strong></div>
+        <div className="card kpi"><span className="eyebrow">Became patients</span><strong>{won}</strong><span className="meta">{pct(won, total)}% conversion</span></div>
+        <div className="card kpi"><span className="eyebrow">Collected from these leads</span><strong>{rupees(rev)}</strong></div>
       </section>
       {total === 0 ? <Empty title="No leads in this period">Try a longer period or another branch.</Empty> : (
-        <div className="grid-2">
+        <div className="stack">
           <section className="card stack" aria-labelledby="src-h">
             <h2 id="src-h">By source</h2>
             <div className="table-wrap">

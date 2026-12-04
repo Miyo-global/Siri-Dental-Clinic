@@ -110,7 +110,7 @@ export async function addLeave(fd: FormData) {
   return act("crm.settings", async (s) => {
     const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a date.");
     const d = z.object({ doctorId: z.coerce.number().int().positive({ error: "Pick a doctor." }), fromDate: day, toDate: day, reason: opt(200) }).parse(formObj(fd));
-    if (d.toDate < d.fromDate) throw new UserError("The last day must be on or after the first day.");
+    if (d.toDate < d.fromDate) throw new UserError("The last day must be on or after the first day.", "toDate");
     const [row] = await db().insert(schema.doctorLeave).values(d).returning({ id: schema.doctorLeave.id });
     await audit(s, "doctor.leave_add", "doctor", d.doctorId, { leaveId: row.id, from: d.fromDate, to: d.toDate });
   });

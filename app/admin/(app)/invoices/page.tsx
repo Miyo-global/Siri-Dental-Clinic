@@ -80,7 +80,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td><Link href={`/admin/invoices/${r.id}`} className="strong">{r.status === "draft" ? "Draft" : r.number}</Link></td>
+                  <td className="nowrap"><Link href={`/admin/invoices/${r.id}`} className="strong">{r.status === "draft" ? "Draft" : r.number}</Link></td>
                   <td className="meta">{r.issueDate}</td>
                   <td><Link href={`/admin/patients/${r.patientId}`}>{r.patientName}</Link><div className="meta">{r.patientCode}</div></td>
                   <td className="num">{rupees(r.totalPaise)}</td>

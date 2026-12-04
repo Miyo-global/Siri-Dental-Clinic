@@ -151,15 +151,14 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
             {plan.length === 0 ? <p className="meta">No plan items yet.</p> : (
               <div className="table-wrap">
                 <table className="table">
-                  <thead><tr><th scope="col">Treatment</th><th scope="col">Tooth</th><th scope="col">Doctor</th><th scope="col">Status</th><th scope="col" className="num">Price</th>{clinical && <th scope="col"><span className="sr-only">Remove</span></th>}</tr></thead>
+                  <thead><tr><th scope="col">Treatment</th><th scope="col">Tooth</th><th scope="col">Status</th><th scope="col" className="num">Price</th>{clinical && <th scope="col"><span className="sr-only">Remove</span></th>}</tr></thead>
                   <tbody>
                     {plan.map(({ i, doctor }) => {
                       const st = PLAN_STATUSES.find((x) => x.id === i.status);
                       return (
                         <tr key={i.id}>
-                          <td>{i.title}</td>
+                          <td>{i.title}<div className="meta">{doctor ?? "Doctor not assigned"}</div></td>
                           <td className="num">{i.tooth ?? ""}</td>
-                          <td>{doctor ?? <span className="meta">Not assigned</span>}</td>
                           <td>{clinical ? (
                             <ActionForm action={setPlanItemStatus} className="inline" success="Status updated.">
                               <input type="hidden" name="id" value={i.id} />
@@ -252,7 +251,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
                     <label key={k} className="check"><input type="checkbox" name={k} defaultChecked={!!v} /> {l}</label>
                   ))}
                 </fieldset>
-                <div className="form-grid">
+                <div className="form-grid one">
                   <label className="field"><span>Branch</span><select name="branchId" defaultValue={pt.branchId ?? ""}><option value="">Not set</option>{brs.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
                   <label className="field"><span>Guardian patient code</span><input name="guardianCode" maxLength={20} defaultValue={guardian[0]?.code ?? ""} placeholder="For minors, e.g. SD-000012" /></label>
                   <label className="field"><span>Insurer</span><input name="insurer" maxLength={120} defaultValue={pt.insurer ?? ""} /></label>

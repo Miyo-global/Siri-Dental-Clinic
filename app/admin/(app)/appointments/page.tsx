@@ -30,7 +30,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHead eyebrow="Clinic" title="Calendar" sub="Online booking is coming soon. Booking requests from the website arrive as leads in the meantime."
-        actions={<SoonButton what="booking" className="btn primary">New appointment</SoonButton>} />
+        actions={<SoonButton what="appointments" className="btn primary">New appointment</SoonButton>} />
       <nav className="tabs" aria-label="Calendar views">
         {TABS.map((t) => <Link key={t.id} href={`/admin/appointments?tab=${t.id}`} aria-current={t.id === tab ? "page" : undefined}>{t.label}</Link>)}
       </nav>
@@ -50,7 +50,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               <div key={h} className={css.rowWrap} role="row">
                 <div className={css.hour} role="rowheader">{h}</div>
                 {days.map((d) => (
-                  <SoonButton key={d.key} what="booking" className={css.slot}><span className="sr-only">Book {d.label} at {h}</span></SoonButton>
+                  <SoonButton key={d.key} what="appointments" className={css.slot}><span className="sr-only">Book {d.label} at {h}</span></SoonButton>
                 ))}
               </div>
             ))}
@@ -68,7 +68,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           <form className="form-grid" aria-label="Preview, not live">
             <label className="field"><span>Patient name or mobile</span><input placeholder="Search patients" /></label>
             <label className="field"><span>Doctor</span><select defaultValue=""><option value="">Any doctor</option>{docs.map((d) => <option key={d.id}>{d.name}</option>)}</select></label>
-            <div className="row span-2"><SoonButton what="booking" className="btn primary">{tab === "checkin" ? "Check in" : tab === "walkin" ? "Add walk-in" : "Add to waitlist"}</SoonButton></div>
+            <div className="row span-2"><SoonButton what="appointments" className="btn primary">{tab === "checkin" ? "Check in" : tab === "walkin" ? "Add walk-in" : "Add to waitlist"}</SoonButton></div>
           </form>
         </section>
       )}

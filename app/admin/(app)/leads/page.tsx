@@ -56,10 +56,10 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       <PageHead eyebrow="CRM" title="Leads" sub="Every enquiry from the website, WhatsApp, calls, listings and referrals."
         actions={canEdit && <Link href="/admin/leads/new" className="btn primary">Add lead</Link>} />
       <section className="kpis" aria-label="Lead summary">
-        <div className="card kpi"><span className="meta">New today</span><strong>{stats.newToday}</strong></div>
-        <div className="card kpi"><span className="meta">Open leads</span><strong>{stats.open}</strong></div>
-        <div className="card kpi"><span className="meta">Conversion this month</span><strong>{rate}%</strong><span className="meta">{stats.monthWon} of {stats.monthCreated} became patients</span></div>
-        <div className="card kpi"><span className="meta">Top source this month</span><strong>{top ? sourceLabel(top.source) : "None yet"}</strong>{top && <span className="meta">{top.n} lead{top.n === 1 ? "" : "s"}</span>}</div>
+        <div className="card kpi"><span className="eyebrow">New today</span><strong>{stats.newToday}</strong></div>
+        <div className="card kpi"><span className="eyebrow">Open leads</span><strong>{stats.open}</strong></div>
+        <div className="card kpi"><span className="eyebrow">Conversion this month</span><strong>{rate}%</strong><span className="meta">{stats.monthWon} of {stats.monthCreated} became patients</span></div>
+        <div className="card kpi"><span className="eyebrow">Top source this month</span><strong>{top ? sourceLabel(top.source) : "None yet"}</strong>{top && <span className="meta">{top.n} lead{top.n === 1 ? "" : "s"}</span>}</div>
       </section>
       {tabs}
       {view === "board" ? <Board canEdit={canEdit} staff={staff} /> : <Table sp={sp} staff={staff} />}

@@ -5,7 +5,7 @@ import { AUDIT_EVERY_VIEW, can, ROLE_LABEL, usesBlog } from "@/lib/permissions";
 import { headers } from "next/headers";
 import { audit } from "@/lib/audit";
 import { requireStaff } from "@/lib/admin/guard";
-import { Nav, type NavItem } from "../_components/Nav";
+import { SideMenu, type NavItem } from "../_components/Nav";
 import { SignOut } from "../_components/SignOut";
 import { ThemeToggle } from "../_components/ThemeToggle";
 import { IdleLock } from "../_components/IdleLock";
@@ -54,10 +54,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
           <span className="brand-mark" aria-hidden>S</span>
           <span><strong>Siri Dental</strong><small>Clinic CRM</small></span>
         </Link>
-        <details className="side-menu" open>
-          <summary>Menu</summary>
-          <Nav items={items.filter((i) => i.show)} />
-        </details>
+        <SideMenu items={items.filter((i) => i.show)} />
       </aside>
       <div className="frame">
         <header className="top">

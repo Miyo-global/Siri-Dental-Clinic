@@ -95,13 +95,13 @@ export async function recordPayment(fd: FormData) {
   return act("invoices.edit", async (s) => {
     const f = paymentSchema.parse(Object.fromEntries(fd.entries()));
     const amountPaise = toPaise(f.amount);
-    if (!Number.isInteger(amountPaise) || amountPaise <= 0) throw new UserError("Enter an amount more than zero.");
-    if (f.date > istDayKey(new Date())) throw new UserError("The payment date cannot be in the future.");
+    if (!Number.isInteger(amountPaise) || amountPaise <= 0) throw new UserError("Enter an amount more than zero.", "amount");
+    if (f.date > istDayKey(new Date())) throw new UserError("The payment date cannot be in the future.", "date");
     const [inv] = await db().select().from(invoices).where(eq(invoices.id, f.invoiceId));
     if (!inv) throw new UserError("Invoice not found.");
     if (inv.status !== "issued" && inv.status !== "partially_paid") throw new UserError(inv.status === "paid" ? "This invoice is already paid in full." : "Payments can only be recorded on issued invoices.");
     const due = balance(inv.totalPaise, inv.paidPaise);
-    if (amountPaise > due) throw new UserError(`That is more than the balance due.`);
+    if (amountPaise > due) throw new UserError("That is more than the balance due.", "amount");
     try {
       await db().insert(payments).values({ invoiceId: inv.id, amountPaise, kind: f.kind, method: f.method, reference: f.reference, paidAt: istLocalToUtc(`${f.date}T12:00`), recordedBy: s.userId });
     } catch (e) {
@@ -132,11 +132,11 @@ export async function refundPayment(fd: FormData) {
   return act("invoices.void", async (s) => {
     const f = z.object({ invoiceId: idSchema, amount: z.string().trim().min(1, "Enter the amount."), method: z.enum(PAY_METHODS.map((m) => m.id) as [string, ...string[]]), reason: z.string().trim().min(3, "Give a reason.").max(300) }).parse(Object.fromEntries(fd.entries()));
     const amountPaise = toPaise(f.amount);
-    if (!Number.isInteger(amountPaise) || amountPaise <= 0) throw new UserError("Enter an amount more than zero.");
+    if (!Number.isInteger(amountPaise) || amountPaise <= 0) throw new UserError("Enter an amount more than zero.", "amount");
     const [inv] = await db().select().from(invoices).where(eq(invoices.id, f.invoiceId));
     if (!inv) throw new UserError("Invoice not found.");
-    if (amountPaise > inv.paidPaise) throw new UserError("You cannot refund more than was paid.");
-    await db().insert(payments).values({ invoiceId: inv.id, amountPaise: -amountPaise, kind: "refund", method: f.method, reference: `refund:${Date.now()}`, recordedBy: s.userId });
+    if (amountPaise > inv.paidPaise) throw new UserError("You cannot refund more than was paid.", "amount");
+    await db().insert(payments).values({ invoiceId: inv.id, amountPaise: -amountPaise, kind: "refund", method: f.method, reference: f.reason, recordedBy: s.userId });
     await syncInvoicePaid(inv.id);
     await audit(s, "invoice.refund", "invoice", inv.id, { amountPaise, method: f.method, reason: f.reason });
   });
