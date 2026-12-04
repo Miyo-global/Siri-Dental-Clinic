@@ -1,0 +1,4 @@
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.grid > section { display: grid; gap: 10px; }
+.env { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+.env code, .url { font: 500 13px/1.4 var(--fm); word-break: break-all; }

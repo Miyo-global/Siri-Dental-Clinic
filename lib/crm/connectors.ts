@@ -1,0 +1,83 @@
+import type { LeadSource } from "./format";
+
+export type Connector = {
+  id: string;
+  name: string;
+  does: string;
+  sources: LeadSource[];
+  env: string[];
+  /** Incoming webhook path on this site, if the vendor posts to us. */
+  path?: string;
+  docs: string;
+  kind: "env" | "builtin" | "soon";
+};
+
+export const CONNECTORS: Connector[] = [
+  {
+    id: "whatsapp", name: "WhatsApp Cloud API", kind: "env",
+    does: "Receives patient WhatsApp messages into the inbox as leads, and sends replies and automation messages.",
+    sources: ["whatsapp", "whatsapp_ads"], env: ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_VERIFY_TOKEN", "META_APP_SECRET"],
+    path: "/api/webhooks/whatsapp",
+    docs: "In Meta for Developers, add the WhatsApp product, subscribe the webhook to messages and use WHATSAPP_VERIFY_TOKEN as the verify token.",
+  },
+  {
+    id: "meta", name: "Instagram and Facebook lead ads", kind: "env",
+    does: "Creates a lead for every lead ad form filled on Instagram or Facebook.",
+    sources: ["instagram", "facebook"], env: ["META_APP_SECRET", "META_VERIFY_TOKEN", "META_PAGE_ACCESS_TOKEN"],
+    path: "/api/webhooks/meta",
+    docs: "Subscribe your Page to the leadgen webhook field. The page access token needs leads_retrieval permission.",
+  },
+  {
+    id: "razorpay", name: "Razorpay", kind: "env",
+    does: "Marks invoices paid when a Razorpay payment is captured. Put the invoice number in the payment notes as invoice_number.",
+    sources: [], env: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"],
+    path: "/api/webhooks/razorpay",
+    docs: "In the Razorpay dashboard add a webhook for payment.captured and order.paid with RAZORPAY_WEBHOOK_SECRET as its secret.",
+  },
+  {
+    id: "elevenlabs", name: "ElevenLabs voice agent", kind: "env",
+    does: "Creates a lead with a call summary after each call the AI phone agent answers.",
+    sources: ["voice_agent"], env: ["ELEVENLABS_API_KEY", "ELEVENLABS_WEBHOOK_SECRET"],
+    path: "/api/webhooks/elevenlabs",
+    docs: "In the agent settings, enable the post-call transcription webhook and copy its secret into ELEVENLABS_WEBHOOK_SECRET.",
+  },
+  {
+    id: "email", name: "Email", kind: "env",
+    does: "Sends email from automations and the inbox through a Resend-compatible provider.",
+    sources: [], env: ["EMAIL_PROVIDER_API_KEY", "EMAIL_FROM"],
+    docs: "EMAIL_FROM must be an address on a domain you verified with the provider.",
+  },
+  {
+    id: "google_business", name: "Google Business Profile", kind: "soon",
+    does: "Will bring Google Business messages and calls in as leads.",
+    sources: ["google_business"], env: [],
+    docs: "Waiting on Google API access for the clinic profile.",
+  },
+  {
+    id: "listings", name: "Practo, Justdial and other listings", kind: "env",
+    does: "Accepts leads forwarded from listing sites or a Zapier or Make scenario as signed JSON.",
+    sources: ["practo", "justdial", "listing_other"], env: ["GENERIC_WEBHOOK_SECRET"],
+    path: "/api/webhooks/generic",
+    docs: "POST JSON {name, phone, email, source, service, message} with X-Siri-Timestamp and X-Siri-Signature headers signed with GENERIC_WEBHOOK_SECRET.",
+  },
+  {
+    id: "website", name: "Website forms and chatbot", kind: "builtin",
+    does: "Contact forms, the booking widget and the chatbot on this site create leads directly.",
+    sources: ["website", "booking_widget", "chatbot"], env: [], path: "/api/leads",
+    docs: "Built in. Nothing to set up.",
+  },
+  {
+    id: "zapier", name: "Zapier and Make", kind: "builtin",
+    does: "Sends CRM events (new lead, invoice paid and more) to any tool through signed outgoing webhooks.",
+    sources: [], env: [], docs: "Add a Catch Hook URL on the Webhooks page.",
+  },
+];
+
+export type ConnectorState = "connected" | "not_connected" | "soon";
+
+/** Presence check only. Never reads or returns values. */
+export function connectorStatus(c: Connector, env: Record<string, string | undefined> = process.env): { state: ConnectorState; missing: string[] } {
+  if (c.kind === "soon") return { state: "soon", missing: [] };
+  const missing = c.env.filter((k) => !env[k]);
+  return { state: missing.length ? "not_connected" : "connected", missing };
+}
