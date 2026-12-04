@@ -440,7 +440,7 @@
 .adm details.summary-box > summary { list-style: none; display: inline-flex; width: fit-content; }
 .adm details.summary-box > summary::-webkit-details-marker { display: none; }
 .adm details.summary-box[open] > summary { margin-bottom: 12px; }
-.adm .row.wrap { flex-wrap: wrap; align-items: flex-end; }
+.adm .row.wrap { flex-wrap: wrap; align-items: flex-end; margin: 0; max-width: none; }
 /* The public site's body fade and light canvas must not reach the CRM: it flashed light in dark mode. */
 body:has(.adm) { animation: none; background: #F8FAFC; }
 body:has(.adm[data-theme="dark"]) { background: #0B1210; }
@@ -450,3 +450,7 @@ body:has(.adm[data-theme="dark"]) { background: #0B1210; }
 .adm .field-err { display: block; color: var(--err); font-size: 13px; font-weight: 600; margin-top: 4px; }
 .adm .field-err::before { content: "✕ "; }
 .adm [aria-invalid="true"] { border-color: var(--err) !important; box-shadow: 0 0 0 1px var(--err); }
+.adm .nowrap { white-space: nowrap; }
+.adm .table tbody th { font: 600 14px/1.4 var(--fb); letter-spacing: 0; text-transform: none; color: var(--t1); background: none; }
+.adm .row > select { width: auto; }
+.adm .nav .soon { background: rgba(255, 255, 255, .12); color: var(--side-t); opacity: 1; }
