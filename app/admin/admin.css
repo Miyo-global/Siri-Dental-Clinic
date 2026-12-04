@@ -49,7 +49,7 @@
 .adm .brand strong { display: block; font: 700 17px/1.1 var(--fd); }
 .adm .brand small { font: 500 10px/1.4 var(--fm); letter-spacing: .14em; text-transform: uppercase; color: var(--side-t); }
 .adm .side-menu > summary { display: none; }
-.adm .nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.adm .nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; position: static; z-index: auto; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .adm .nav a { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 8px 12px; border-radius: var(--rs); color: var(--side-t); text-decoration: none; }
 .adm .nav a:hover { background: rgba(255, 255, 255, .08); }
 .adm .nav a[aria-current="page"] { background: var(--side-active); color: var(--side-active-t); font-weight: 600; }
@@ -441,3 +441,8 @@
 .adm details.summary-box > summary::-webkit-details-marker { display: none; }
 .adm details.summary-box[open] > summary { margin-bottom: 12px; }
 .adm .row.wrap { flex-wrap: wrap; align-items: flex-end; }
+/* The public site's body fade and light canvas must not reach the CRM: it flashed light in dark mode. */
+body:has(.adm) { animation: none; background: #F8FAFC; }
+body:has(.adm[data-theme="dark"]) { background: #0B1210; }
+/* Public .card is a flex column and .filters adds a top margin; filter bars in the CRM are rows. */
+.adm .card.filters { flex-direction: row; margin-top: 0; }
