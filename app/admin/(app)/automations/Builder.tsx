@@ -145,7 +145,7 @@ export function Builder({ initial, staff }: { initial: Initial; staff: Staff[] }
           {(Object.keys(BLANK) as ActionType[]).filter((t) => t !== "book_appointment").map((t) => (
             <button key={t} type="button" className="btn sm" onClick={() => setActs((x) => [...x, BLANK[t]])}>+ {ACTION_LABEL[t]}</button>
           ))}
-          <SoonButton what="booking" className="btn sm is-soon">+ {ACTION_LABEL.book_appointment} <span className="soon-tag">Soon</span></SoonButton>
+          <SoonButton what="appointments" className="btn sm is-soon">+ {ACTION_LABEL.book_appointment} <span className="soon-tag">Soon</span></SoonButton>
         </div>
       </section>
 

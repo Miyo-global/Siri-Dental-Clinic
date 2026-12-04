@@ -154,9 +154,9 @@ async function ReceptionDay({ s }: { s: StaffSession }) {
     <>
       <PageHead eyebrow="Reception" title={`Today at the front desk, ${first(s.name)}`} sub="Calls to make, people waiting for a reply, and money to collect."
         actions={<>
-          <SoonButton what="booking" className="btn primary">Check in</SoonButton>
-          <SoonButton what="booking">Walk-in</SoonButton>
-          <SoonButton what="booking">Waitlist</SoonButton>
+          <SoonButton what="appointments" className="btn primary">Check in</SoonButton>
+          <SoonButton what="appointments">Walk-in</SoonButton>
+          <SoonButton what="appointments">Waitlist</SoonButton>
         </>} />
       <section className="kpis" aria-label="Today">
         <div className="card kpi"><span className="eyebrow">Follow-ups due</span><strong>{followUps.length}</strong><span className="meta">Today and overdue</span></div>

@@ -37,7 +37,7 @@ export function ReplyForm({ kind, id, hasPhone, hasEmail, canned = [], draft = n
             const r = await sendReply(fd);
             if (!r.ok) return toast(r.error, "error");
             if (r.status === "sent") toast("Sent.", "success");
-            else if (r.status === "skipped") toast(`${SOON.connector} Your reply was saved as a note.`, "info");
+            else if (r.status === "skipped") toast(`${SOON.connector} Your reply was saved and marked not sent.`, "info");
             else if (r.status === "failed") toast(`Could not send${r.error ? `: ${r.error}` : ""}. The reply is saved in the thread.`, "error");
             else toast("Note saved.", "success");
             form.reset();

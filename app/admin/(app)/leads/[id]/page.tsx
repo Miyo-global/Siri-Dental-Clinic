@@ -53,7 +53,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                 <button className="btn primary">Convert to patient</button>
               </ActionForm>
             )}
-          <SoonButton what="booking">Book appointment</SoonButton>
+          <SoonButton what="appointments">Book appointment</SoonButton>
           <Link className="btn ghost" href={`/admin/inbox?lead=${lead.id}`}>Open in inbox</Link>
         </>} />
 
