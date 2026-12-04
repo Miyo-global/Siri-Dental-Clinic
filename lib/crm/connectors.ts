@@ -9,7 +9,7 @@ export type Connector = {
   /** Incoming webhook path on this site, if the vendor posts to us. */
   path?: string;
   docs: string;
-  kind: "env" | "builtin" | "soon";
+  kind: "env" | "builtin" | "soon" | "awaiting";
 };
 
 export const CONNECTORS: Connector[] = [
@@ -54,8 +54,20 @@ export const CONNECTORS: Connector[] = [
     docs: "Waiting on Google API access for the clinic profile.",
   },
   {
-    id: "listings", name: "Practo, Justdial and other listings", kind: "env",
-    does: "Accepts leads forwarded from listing sites or a Zapier or Make scenario as signed JSON.",
+    id: "practo", name: "Practo", kind: "awaiting",
+    does: "Will pull Practo enquiries in as leads with the Practo source.",
+    sources: ["practo"], env: [],
+    docs: "Awaiting vendor access. Practo has not issued API access for the clinic yet. Until then, forward Practo leads through the signed lead feed or the Zapier and Make catch hook.",
+  },
+  {
+    id: "justdial", name: "Justdial", kind: "awaiting",
+    does: "Will pull Justdial enquiries in as leads with the Justdial source.",
+    sources: ["justdial"], env: [],
+    docs: "Awaiting vendor access. Justdial has not issued API access for the clinic yet. Until then, forward Justdial leads through the signed lead feed or the catch hook.",
+  },
+  {
+    id: "listings", name: "Signed lead feed", kind: "env",
+    does: "Accepts leads from listing sites, partners or a Zapier or Make scenario as signed JSON.",
     sources: ["practo", "justdial", "listing_other"], env: ["GENERIC_WEBHOOK_SECRET"],
     path: "/api/webhooks/generic",
     docs: "POST JSON {name, phone, email, source, service, message} with X-Siri-Timestamp and X-Siri-Signature headers signed with GENERIC_WEBHOOK_SECRET.",
@@ -69,15 +81,29 @@ export const CONNECTORS: Connector[] = [
   {
     id: "zapier", name: "Zapier and Make", kind: "builtin",
     does: "Sends CRM events (new lead, invoice paid and more) to any tool through signed outgoing webhooks.",
-    sources: [], env: [], docs: "Add a Catch Hook URL on the Webhooks page.",
+    sources: [], env: [], docs: "Outgoing: add a Zapier or Make Catch Hook URL as an endpoint on the Webhooks page. Incoming: post leads to this clinic's catch hook shown there.",
   },
 ];
 
-export type ConnectorState = "connected" | "not_connected" | "soon";
+export type ConnectorState = "connected" | "not_connected" | "soon" | "awaiting";
+
+/** Which connector an incoming webhook provider belongs to, for the on and off switch. */
+export const PROVIDER_CONNECTOR: Record<string, string> = { whatsapp: "whatsapp", meta: "meta", razorpay: "razorpay", elevenlabs: "elevenlabs", generic: "listings", catch: "zapier" };
+export const TOGGLES_KEY = "connector_toggles";
+export const CATCH_KEY = "catch_hook_token";
 
 /** Presence check only. Never reads or returns values. */
 export function connectorStatus(c: Connector, env: Record<string, string | undefined> = process.env): { state: ConnectorState; missing: string[] } {
   if (c.kind === "soon") return { state: "soon", missing: [] };
+  if (c.kind === "awaiting") return { state: "awaiting", missing: [] };
   const missing = c.env.filter((k) => !env[k]);
   return { state: missing.length ? "not_connected" : "connected", missing };
+}
+
+/** True unless an owner switched the connector off on the Connectors page. Server only. */
+export async function connectorEnabled(id: string): Promise<boolean> {
+  const { db, schema } = await import("@/lib/db");
+  const { eq } = await import("drizzle-orm");
+  const [row] = await db().select({ v: schema.settings.value }).from(schema.settings).where(eq(schema.settings.key, TOGGLES_KEY));
+  return (row?.v as Record<string, boolean> | undefined)?.[id] !== false;
 }
