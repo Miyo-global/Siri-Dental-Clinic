@@ -136,7 +136,7 @@ export async function refundPayment(fd: FormData) {
     const [inv] = await db().select().from(invoices).where(eq(invoices.id, f.invoiceId));
     if (!inv) throw new UserError("Invoice not found.");
     if (amountPaise > inv.paidPaise) throw new UserError("You cannot refund more than was paid.", "amount");
-    await db().insert(payments).values({ invoiceId: inv.id, amountPaise: -amountPaise, kind: "refund", method: f.method, reference: `refund:${Date.now()}`, recordedBy: s.userId });
+    await db().insert(payments).values({ invoiceId: inv.id, amountPaise: -amountPaise, kind: "refund", method: f.method, reference: f.reason, recordedBy: s.userId });
     await syncInvoicePaid(inv.id);
     await audit(s, "invoice.refund", "invoice", inv.id, { amountPaise, method: f.method, reason: f.reason });
   });
