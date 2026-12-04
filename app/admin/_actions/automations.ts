@@ -14,7 +14,7 @@ const text = (max: number, msg: string) => z.string().trim().min(1, msg).max(max
 
 const conditionSchema = z.object({
   field: z.string().trim().regex(/^[A-Za-z][\w.]{0,60}$/, "Pick a field for every condition."),
-  op: z.enum(["eq", "neq", "contains", "in"]),
+  op: z.enum(["eq", "neq", "contains", "in", "gte"]),
   value: z.string().trim().max(500),
 });
 
@@ -27,6 +27,7 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("send_sms"), body: text(480, "Write the SMS text.") }),
   z.object({ type: z.literal("notify_staff"), message: text(500, "Write the note for staff.") }),
   z.object({ type: z.literal("webhook"), url: z.string().trim().url("Enter a full https URL.").max(500) }),
+  z.object({ type: z.literal("book_appointment") }),
 ]);
 
 const json = <T extends z.ZodType>(s: T) => z.string().transform((v, ctx) => {
@@ -65,6 +66,32 @@ export async function saveAutomation(fd: FormData) {
       await audit(s, "automation.create", "automation", id, { trigger: d.trigger });
     }
     return { id };
+  });
+}
+
+/**
+ * Event data built from the newest QA-TEST record for a trigger, so a test run uses real-looking data
+ * without touching a real patient. Read only: nothing is sent or changed.
+ */
+export async function qaSample(trigger: string) {
+  return act("automations.manage", async () => {
+    const { leads, patients, invoices } = schema;
+    const { desc, ilike } = await import("drizzle-orm");
+    if (trigger.startsWith("lead.")) {
+      const [l] = await db().select().from(leads).where(ilike(leads.name, "QA-TEST%")).orderBy(desc(leads.id)).limit(1);
+      if (!l) throw new UserError("No QA-TEST lead yet.");
+      const hours = Math.round((Date.now() - l.createdAt.getTime()) / 36e5);
+      return { data: { id: l.id, name: l.name, phone: l.phone, source: l.source, service: l.service, stage: l.stage, utm: l.utm, hoursWaiting: hours, consent: l.consent } };
+    }
+    if (trigger.startsWith("invoice.") || trigger === "payment.failed") {
+      const [r] = await db().select({ i: invoices, name: patients.name }).from(invoices).innerJoin(patients, eq(patients.id, invoices.patientId))
+        .where(ilike(patients.name, "QA-TEST%")).orderBy(desc(invoices.id)).limit(1);
+      if (!r) throw new UserError("No QA-TEST invoice yet.");
+      return { data: { id: r.i.id, number: r.i.number, patientId: r.i.patientId, name: r.name, totalPaise: r.i.totalPaise, balancePaise: r.i.totalPaise - r.i.paidPaise } };
+    }
+    const [p] = await db().select().from(patients).where(ilike(patients.name, "QA-TEST%")).orderBy(desc(patients.id)).limit(1);
+    if (!p) throw new UserError("No QA-TEST patient yet.");
+    return { data: { id: p.id, patientId: p.id, name: p.name, source: p.source, consent: p.consent, kind: "patient" } };
   });
 }
 

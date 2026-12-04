@@ -450,7 +450,7 @@ export const webhookDeliveries = pgTable("webhook_deliveries", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("webhook_deliveries_created_idx").on(t.createdAt)]);
 
-export type AutomationCondition = { field: string; op: "eq" | "neq" | "contains" | "in"; value: string };
+export type AutomationCondition = { field: string; op: "eq" | "neq" | "contains" | "in" | "gte"; value: string };
 export type AutomationAction =
   | { type: "assign"; userId: string }
   | { type: "set_stage"; stage: string }
@@ -459,7 +459,8 @@ export type AutomationAction =
   | { type: "send_email"; subject: string; body: string }
   | { type: "send_sms"; body: string }
   | { type: "notify_staff"; message: string }
-  | { type: "webhook"; url: string };
+  | { type: "webhook"; url: string }
+  | { type: "book_appointment" };
 
 export const automations = pgTable("automations", {
   id: serial("id").primaryKey(),

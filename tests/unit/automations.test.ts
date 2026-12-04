@@ -39,3 +39,27 @@ describe("runStatus", () => {
     expect(runStatus(["skipped", "success"])).toBe("success");
   });
 });
+
+describe("full-spec events and starter automations", async () => {
+  const { WEBHOOK_EVENTS, EVENTS, isWebhookEvent } = await import("@/lib/crm/events");
+  const { TEMPLATES, matches: m } = await import("@/lib/crm/automation-rules");
+  it("webhook events match the spec and carry no appointment events", () => {
+    expect([...WEBHOOK_EVENTS].sort()).toEqual(["automation.run_finished", "consent.updated", "invoice.created", "invoice.overdue", "invoice.paid",
+      "lead.created", "lead.stage_changed", "lead.updated", "message.received", "message.sent", "patient.created", "patient.updated", "payment.failed"]);
+    expect(EVENTS.some((e) => e.startsWith("appointment."))).toBe(false);
+    expect(isWebhookEvent("lead.untouched")).toBe(false);
+  });
+  it("ships the five starter automations", () => {
+    expect(TEMPLATES.map((t) => t.key)).toEqual(["new-lead", "untouched", "paid-thanks", "overdue", "consented-campaign"]);
+  });
+  it("gte compares numbers", () => {
+    expect(m([{ field: "hoursWaiting", op: "gte", value: "2" }], { hoursWaiting: 3 })).toBe(true);
+    expect(m([{ field: "hoursWaiting", op: "gte", value: "2" }], { hoursWaiting: 1 })).toBe(false);
+    expect(m([{ field: "hoursWaiting", op: "gte", value: "2" }], {})).toBe(false);
+  });
+  it("consented campaign only matches marketing consent", () => {
+    const t = TEMPLATES.find((x) => x.key === "consented-campaign")!;
+    expect(m(t.conditions, { consent: { marketing: true } })).toBe(true);
+    expect(m(t.conditions, { consent: { marketing: false } })).toBe(false);
+  });
+});

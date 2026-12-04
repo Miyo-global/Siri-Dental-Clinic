@@ -62,3 +62,11 @@ export const LEAD_STAGES = [
 ] as const;
 export type LeadStage = (typeof LEAD_STAGES)[number]["id"];
 export const stageLabel = (id: string) => LEAD_STAGES.find((s) => s.id === id)?.label ?? id;
+
+/** "45 min", "3 h 10 min", "2 days": how long a lead waited for the first reply. */
+export function responseTime(from: Date, to: Date): string {
+  const min = Math.max(0, Math.round((to.getTime() - from.getTime()) / 60000));
+  if (min < 60) return `${min} min`;
+  if (min < 48 * 60) return `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`;
+  return `${Math.round(min / 1440)} days`;
+}

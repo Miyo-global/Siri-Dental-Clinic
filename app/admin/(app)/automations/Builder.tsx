@@ -6,7 +6,8 @@ import type { AutomationAction, AutomationCondition } from "@/lib/db/schema";
 import type { CrmEvent } from "@/lib/crm/events";
 import { LEAD_STAGES } from "@/lib/crm/format";
 import { ACTION_LABEL, EVENT_FIELDS, EVENT_LABEL, EVENT_LIST, OPS, SAMPLE_DATA, describeAction, matches } from "@/lib/crm/automation-rules";
-import { saveAutomation } from "../../_actions/automations";
+import { qaSample, saveAutomation } from "../../_actions/automations";
+import { SoonButton } from "../../_components/Soon";
 import { toast } from "../../_components/toast";
 import css from "./automations.module.css";
 
@@ -23,6 +24,7 @@ const BLANK: Record<ActionType, AutomationAction> = {
   send_email: { type: "send_email", subject: "", body: "Hi {{name}},\n\n" },
   notify_staff: { type: "notify_staff", message: "" },
   webhook: { type: "webhook", url: "https://" },
+  book_appointment: { type: "book_appointment" },
 };
 
 export function Builder({ initial, staff }: { initial: Initial; staff: Staff[] }) {
@@ -53,6 +55,15 @@ export function Builder({ initial, staff }: { initial: Initial; staff: Staff[] }
     try { data = JSON.parse(sample); } catch { setTest({ error: "The sample is not valid JSON." }); return; }
     const matched = matches(conds, data);
     setTest({ matched, lines: matched ? acts.map((a) => (a.type === "assign" ? `Assign the lead to ${staffName(a.userId)}` : describeAction(a, data))) : [] });
+  }
+
+  function loadQa() {
+    start(async () => {
+      const r = await qaSample(trigger).catch(() => null);
+      if (!r || !r.ok) { toast(r && !r.ok ? r.error : "Could not load QA-TEST data.", "error"); return; }
+      setSample(JSON.stringify(r.data, null, 2)); setTest(null);
+      toast("Loaded the newest QA-TEST record. Press Run test.", "success");
+    });
   }
 
   function save() {
@@ -118,11 +129,7 @@ export function Builder({ initial, staff }: { initial: Initial; staff: Staff[] }
           {acts.map((a, i) => (
             <li key={i} className={css.action}>
               <div className={css.row}>
-                <label className="field"><span>Action {i + 1}</span>
-                  <select value={a.type} onChange={(e) => setAct(i, BLANK[e.target.value as ActionType])}>
-                    {(Object.keys(ACTION_LABEL) as ActionType[]).map((t) => <option key={t} value={t}>{ACTION_LABEL[t]}</option>)}
-                  </select>
-                </label>
+                <p className={css.stepHead}><span className={css.stepNo}>{i + 1}</span> {ACTION_LABEL[a.type]}</p>
                 <ActionInputs a={a} staff={staff} onChange={(n) => setAct(i, n)} />
                 <div className={css.tools}>
                   <button type="button" className="btn sm ghost" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Move action ${i + 1} up`}>Up</button>
@@ -133,7 +140,13 @@ export function Builder({ initial, staff }: { initial: Initial; staff: Staff[] }
             </li>
           ))}
         </ol>
-        <button type="button" className="btn sm" onClick={() => setActs((x) => [...x, BLANK.notify_staff])}>Add action</button>
+        <p className="meta">Add a step</p>
+        <div className={css.stepButtons}>
+          {(Object.keys(BLANK) as ActionType[]).filter((t) => t !== "book_appointment").map((t) => (
+            <button key={t} type="button" className="btn sm" onClick={() => setActs((x) => [...x, BLANK[t]])}>+ {ACTION_LABEL[t]}</button>
+          ))}
+          <SoonButton what="booking" className="btn sm is-soon">+ {ACTION_LABEL.book_appointment} <span className="soon-tag">Soon</span></SoonButton>
+        </div>
       </section>
 
       <section className="card">
@@ -142,7 +155,10 @@ export function Builder({ initial, staff }: { initial: Initial; staff: Staff[] }
         <label className="field"><span>Sample event data (JSON)</span>
           <textarea rows={6} value={sample} onChange={(e) => setSample(e.target.value)} className={css.mono} spellCheck={false} />
         </label>
-        <div className="row"><button type="button" className="btn" onClick={runTest}>Run test</button></div>
+        <div className="row">
+          <button type="button" className="btn" onClick={loadQa} disabled={pending}>Use newest QA-TEST record</button>
+          <button type="button" className="btn primary" onClick={runTest}>Run test</button>
+        </div>
         {test && (
           <div role="status" className={css.result}>
             {test.error ? <p className="meta">{test.error}</p>
@@ -194,6 +210,8 @@ function ActionInputs({ a, staff, onChange }: { a: AutomationAction; staff: Staf
       );
     case "notify_staff":
       return <label className="field"><span>Note for staff</span><input value={a.message} maxLength={500} onChange={(e) => onChange({ ...a, message: e.target.value })} /></label>;
+    case "book_appointment":
+      return <p className="meta">Booking is coming soon. This step is skipped when the automation runs.</p>;
     case "webhook":
       return <label className="field"><span>https URL</span><input type="url" value={a.url} maxLength={500} onChange={(e) => onChange({ ...a, url: e.target.value })} /></label>;
   }

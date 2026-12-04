@@ -17,7 +17,7 @@ export default async function NewAutomation({ searchParams }: { searchParams: Pr
   const t = TEMPLATES.find((x) => x.key === template);
   const staff = await db().select({ id: schema.user.id, name: schema.user.name }).from(schema.user).where(eq(schema.user.active, true)).orderBy(asc(schema.user.name));
   const initial: Initial = t
-    ? { name: t.name, trigger: t.trigger, active: true, conditions: t.conditions, actions: t.actions }
+    ? { name: t.name, trigger: t.trigger, active: false, conditions: t.conditions, actions: t.actions }
     : { name: "", trigger: "lead.created", active: true, conditions: [], actions: [] };
 
   return (
