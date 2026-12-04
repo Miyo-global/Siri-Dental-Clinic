@@ -52,9 +52,9 @@ export default async function LeadDashboard({ searchParams }: { searchParams: Pr
         {(branch || days !== "30") && <Link className="btn ghost" href="/admin/leads/dashboard">Reset</Link>}
       </form>
       <section className="kpis" aria-label="Totals">
-        <div className="card kpi"><span className="meta">Leads</span><strong>{total}</strong></div>
-        <div className="card kpi"><span className="meta">Became patients</span><strong>{won}</strong><span className="meta">{pct(won, total)}% conversion</span></div>
-        <div className="card kpi"><span className="meta">Collected from these leads</span><strong>{rupees(rev)}</strong></div>
+        <div className="card kpi"><span className="eyebrow">Leads</span><strong>{total}</strong></div>
+        <div className="card kpi"><span className="eyebrow">Became patients</span><strong>{won}</strong><span className="meta">{pct(won, total)}% conversion</span></div>
+        <div className="card kpi"><span className="eyebrow">Collected from these leads</span><strong>{rupees(rev)}</strong></div>
       </section>
       {total === 0 ? <Empty title="No leads in this period">Try a longer period or another branch.</Empty> : (
         <div className="stack">

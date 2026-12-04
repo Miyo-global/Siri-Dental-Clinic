@@ -348,6 +348,9 @@
   .adm .side { position: static; height: auto; padding: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .adm .brand { padding: 4px; }
   .adm .side-menu { width: 100%; }
+  .adm .side-menu:not(.show) > nav { display: none; }
+  .adm .side-menu .nav { grid-template-columns: 1fr 1fr; }
+  .adm .side-menu .nav-group { grid-column: 1 / -1; }
   .adm .side-menu > summary { display: flex; align-items: center; min-height: 44px; padding: 8px 12px; border-radius: var(--rs); cursor: pointer; color: #fff; font-weight: 600; background: rgba(255, 255, 255, .08); }
   .adm .side-menu[open] > summary { margin-bottom: 8px; }
   .adm .nav { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
@@ -454,3 +457,6 @@ body:has(.adm[data-theme="dark"]) { background: #0B1210; }
 .adm .table tbody th { font: 600 14px/1.4 var(--fb); letter-spacing: 0; text-transform: none; color: var(--t1); background: none; }
 .adm .row > select { width: auto; }
 .adm .nav .soon { background: rgba(255, 255, 255, .12); color: var(--side-t); opacity: 1; }
+.adm .card .meta { margin-top: 0; }
+.adm .card h3 { font-size: 16px; margin: 0; }
+.adm .card p:not([class]) { color: inherit; font-size: inherit; }
