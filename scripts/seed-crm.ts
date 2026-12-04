@@ -7,10 +7,11 @@ import { sql } from "drizzle-orm";
 import * as schema from "../lib/db/schema";
 import { slugify } from "../lib/slug";
 import { patientCode } from "../lib/crm/patient-utils";
+import { BRANCHES } from "../lib/crm/branches-data";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
 const db = drizzle(neon(process.env.DATABASE_URL), { schema });
-const { treatments, doctors, patients } = schema;
+const { treatments, doctors, patients, branches } = schema;
 
 // Prices are ESTIMATES in rupees for a Hyderabad clinic, per tooth or per course where it applies.
 // The clinic must review them in Clinic setup before use.
@@ -60,6 +61,8 @@ const DOCTORS = [
 const count = async (t: typeof treatments | typeof doctors) => (await db.select({ n: sql<number>`count(*)::int` }).from(t))[0].n;
 
 async function main() {
+  await db.insert(branches).values(BRANCHES.map((b, i) => ({ ...b, slug: slugify(b.name), sort: (i + 1) * 10 }))).onConflictDoNothing();
+  console.log(`branches: ensured ${BRANCHES.length}`);
   if ((await count(treatments)) === 0) {
     await db.insert(treatments).values(CATALOGUE.map(([category, name, rs, gst = 0], i) => ({
       name, category, slug: slugify(name), pricePaise: rs * 100, gstRate: gst, sort: (i + 1) * 10,

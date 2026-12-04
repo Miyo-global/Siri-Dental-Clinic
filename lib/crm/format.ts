@@ -55,8 +55,9 @@ export const LEAD_STAGES = [
   { id: "new", label: "New", tone: "info" },
   { id: "contacted", label: "Contacted", tone: "neutral" },
   { id: "qualified", label: "Qualified", tone: "warning" },
-  { id: "booked", label: "Booked", tone: "success" },
-  { id: "won", label: "Became patient", tone: "success" },
+  { id: "consultation_booked", label: "Consultation booked", tone: "success" },
+  { id: "visited", label: "Visited", tone: "success" },
+  { id: "won", label: "Won", tone: "success" },
   { id: "lost", label: "Lost", tone: "error" },
 ] as const;
 export type LeadStage = (typeof LEAD_STAGES)[number]["id"];

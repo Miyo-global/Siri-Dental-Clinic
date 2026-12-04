@@ -21,7 +21,7 @@ export async function CrmOverview({ role, name }: { role: Role; name: string }) 
   const zero = Promise.resolve([{ n: 0 }]);
   const [[newToday], [open], [pts], [due], bySource, latest, activity] = await Promise.all([
     seeLeads ? db().select({ n: sql<number>`count(*)::int` }).from(leads).where(gte(leads.createdAt, today)) : zero,
-    seeLeads ? db().select({ n: sql<number>`count(*)::int` }).from(leads).where(inArray(leads.stage, ["new", "contacted", "qualified", "booked"])) : zero,
+    seeLeads ? db().select({ n: sql<number>`count(*)::int` }).from(leads).where(inArray(leads.stage, ["new", "contacted", "qualified", "consultation_booked", "visited"])) : zero,
     seePatients ? db().select({ n: sql<number>`count(*)::int` }).from(patients).where(sql`${patients.status} = 'active'`) : zero,
     seeMoney ? db().select({ n: sql<number>`coalesce(sum(${invoices.totalPaise} - ${invoices.paidPaise}), 0)::int` }).from(invoices).where(inArray(invoices.status, ["issued", "partially_paid"])) : zero,
     seeLeads ? db().select({ source: leads.source, n: sql<number>`count(*)::int` }).from(leads).where(gte(leads.createdAt, month)).groupBy(leads.source).orderBy(desc(sql`count(*)`)).limit(8) : Promise.resolve([]),
