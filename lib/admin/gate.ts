@@ -1,10 +1,9 @@
 import { can, type Action, type Role } from "../permissions";
 
-export type Actor = { role: Role; mfa: boolean };
+export type Actor = { role: Role };
 
 export function publishDenial(s: Actor, action: "post.publish" | "post.schedule"): string | null {
   if (!can(s.role, action)) return "Your role cannot publish or schedule posts.";
-  if (!s.mfa) return "Turn on two-step sign-in in Security before you publish or schedule.";
   return null;
 }
 

@@ -26,7 +26,7 @@ export default async function Workflow() {
   const s = await requireStaff();
   const rows = await db().select({ id: posts.id, title: posts.title, status: posts.status, createdBy: posts.createdBy, updatedAt: posts.updatedAt, scheduledFor: posts.scheduledFor })
     .from(posts).where(inArray(posts.status, [...COLS])).orderBy(desc(posts.updatedAt)).limit(300);
-  const pub = can(s.role, "post.publish") && s.mfa;
+  const pub = can(s.role, "post.publish");
   return (
     <>
       <PageHead eyebrow="Pipeline" title="Workflow board" sub="Move posts forward one step at a time. Buttons only appear when your role allows the step." />

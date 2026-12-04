@@ -5,8 +5,8 @@ import { can, ROLE_LABEL, usesBlog } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
 import { Nav, type NavItem } from "../_components/Nav";
 import { SignOut } from "../_components/SignOut";
-import { MfaBanner } from "../_components/MfaBanner";
 import { ThemeToggle } from "../_components/ThemeToggle";
+import { IdleLock } from "../_components/IdleLock";
 
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
   const s = await requireStaff();
@@ -39,7 +39,8 @@ export default async function ShellLayout({ children }: { children: React.ReactN
     { href: "/admin/webhooks", label: "Webhooks", group: A, show: can(s.role, "webhooks.manage") },
     { href: "/admin/clinic", label: "Clinic setup", group: A, show: can(s.role, "crm.settings") },
     { href: "/admin/audit", label: "Audit log", group: A, show: can(s.role, "audit.view") },
-    { href: "/admin/settings", label: "Users and site", group: A, show: can(s.role, "settings.manage") },
+    { href: "/admin/staff", label: "Staff and roles", group: A, show: can(s.role, "users.manage") },
+    { href: "/admin/settings", label: "Site settings", group: A, show: can(s.role, "settings.manage") },
   ];
   return (
     <div className="shell">
@@ -64,10 +65,10 @@ export default async function ShellLayout({ children }: { children: React.ReactN
             <span className="who-name">{s.name}</span>
             <span className="who-role">{ROLE_LABEL[s.role]}</span>
           </div>
-          <Link href="/admin/security" className="btn ghost sm">Security</Link>
+          <Link href="/admin/account" className="btn ghost sm">My account</Link>
           <SignOut />
         </header>
-        {!s.mfa && <MfaBanner />}
+        <IdleLock />
         <main id="main" tabIndex={-1}>{children}</main>
       </div>
     </div>

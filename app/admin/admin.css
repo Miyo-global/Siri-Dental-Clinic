@@ -421,3 +421,11 @@
 .adm .theme-toggle .i-sun { display: none; }
 .adm[data-theme="dark"] .theme-toggle .i-sun { display: inline; }
 .adm[data-theme="dark"] .theme-toggle .i-moon { display: none; }
+.adm .picker { position: relative; }
+.adm .picker > summary { cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; }
+.adm .picker-list { position: absolute; z-index: 20; margin-top: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; max-height: 280px; overflow: auto; min-width: 220px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+.adm .stack-sm { display: grid; gap: 8px; }
+.adm summary.link { cursor: pointer; color: var(--accent); min-height: 32px; }
+.adm table.matrix td { text-align: center; }
+.adm table.matrix .yes { color: var(--ok); font-weight: 700; }
+.adm table.matrix .no { color: var(--t3); }

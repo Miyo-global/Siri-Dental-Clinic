@@ -311,7 +311,7 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
 
   const status = STATUS[d.status] ?? STATUS.draft;
   const liveSlugChanged = d.status === "published" && d.slug !== d.originalSlug;
-  const canPublishNow = perms.publish && perms.mfa;
+  const canPublishNow = perms.publish;
   const primary =
     d.status === "draft" && perms.submit ? { label: "Send to review", run: () => runStatus(submitForReview, {}, "Sent for review.") }
     : (d.status === "approved" || d.status === "scheduled") && canPublishNow ? { label: "Publish now", run: () => runStatus(publishPost, {}, "Published.", "Publish this post now?"), disabled: blockers.length > 0 }
@@ -320,7 +320,6 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
   // Everything that stops this user publishing right now, in plain words, shown from the top bar.
   const whyNot = d.status === "published" ? [] : [
     ...(!perms.publish ? ["Your role cannot publish. An editor or admin publishes approved posts."] : []),
-    ...(perms.publish && !perms.mfa ? ["Two-step sign-in is off. Turn it on in Security."] : []),
     ...(d.status === "draft" ? ["Send the post to review. A medical reviewer must approve it."] : d.status === "in_review" ? ["Waiting for a medical reviewer to approve it."] : []),
     ...blockers.filter((b) => !b.startsWith("A medical reviewer")),
   ];
@@ -425,8 +424,7 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
                   {blockers.map((b) => <li key={b} className="fail"><span aria-hidden>○</span><span>{b}</span></li>)}
                 </ul>
               )}
-              {!perms.mfa && (perms.publish || perms.schedule) && <p className="banner tone-warning"><span aria-hidden>!</span><span>Turn on two-step sign-in in <Link href="/admin/security">Security</Link> to publish.</span></p>}
-              {perms.schedule && perms.mfa && id && (d.status === "approved" || d.status === "scheduled") && (
+              {perms.schedule && id && (d.status === "approved" || d.status === "scheduled") && (
                 <form className="stack" onSubmit={(e) => {
                   e.preventDefault();
                   const when = String(new FormData(e.currentTarget).get("when") || "");

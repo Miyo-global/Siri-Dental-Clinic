@@ -71,10 +71,10 @@ describe("IST conversion", () => {
 });
 
 describe("role gating", () => {
-  it("requires role and MFA to publish", () => {
-    expect(publishDenial({ role: "writer", mfa: true }, "post.publish")).toMatch(/role/);
-    expect(publishDenial({ role: "admin", mfa: false }, "post.publish")).toMatch(/two-step/);
-    expect(publishDenial({ role: "editor", mfa: true }, "post.schedule")).toBeNull();
+  it("requires the role to publish, and no two-step sign-in", () => {
+    expect(publishDenial({ role: "writer" }, "post.publish")).toMatch(/role/);
+    expect(publishDenial({ role: "admin" }, "post.publish")).toBeNull();
+    expect(publishDenial({ role: "editor" }, "post.schedule")).toBeNull();
   });
   it("bulk ops map to permissions writers lack", () => {
     for (const perm of Object.values(BULK_OPS)) expect(can("writer", perm)).toBe(false);
