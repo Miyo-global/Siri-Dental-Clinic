@@ -1,17 +1,27 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "./_components/toast";
 import "./admin.css";
 
+const crm = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-crm" });
+
 export const metadata: Metadata = {
-  title: { default: "Siri Dental Admin", template: "%s | Siri Dental Admin" },
+  title: { default: "Siri Dental CRM", template: "%s | Siri Dental CRM" },
   robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
 };
 
 export const dynamic = "force-dynamic";
 
-export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
+// With no saved choice, follow the device setting before first paint.
+const THEME_BOOT = `(function(){try{var e=document.currentScript.parentElement;if(!e.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme: dark)').matches)e.setAttribute('data-theme','dark')}catch(_){}})()`;
+
+export default async function AdminRootLayout({ children }: { children: React.ReactNode }) {
+  const saved = (await cookies()).get("adm-theme")?.value;
+  const theme = saved === "dark" || saved === "light" ? saved : undefined;
   return (
-    <div className="adm">
+    <div className={`adm ${crm.variable}`} data-theme={theme}>
+      {!theme && <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />}
       {children}
       <Toaster />
     </div>
