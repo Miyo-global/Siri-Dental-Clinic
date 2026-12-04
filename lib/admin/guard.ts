@@ -14,9 +14,12 @@ export async function requireStaff(): Promise<StaffSession> {
   redirect(hadSession ? "/admin/login?expired=1" : "/admin/login");
 }
 
-export class UserError extends Error {}
+/** A message for the person. `field` names the form input it belongs to, so the form can show it there. */
+export class UserError extends Error {
+  constructor(message: string, readonly field?: string) { super(message); }
+}
 
-export type Result<T extends object = object> = ({ ok: true } & T) | { ok: false; error: string };
+export type Result<T extends object = object> = ({ ok: true } & T) | { ok: false; error: string; field?: string };
 
 function pgCode(e: unknown): string | undefined {
   const any = e as { code?: string; cause?: { code?: string } };
@@ -36,8 +39,11 @@ export async function act<T extends object = object>(
   } catch (e) {
     unstable_rethrow(e);
     if (e instanceof PermissionError) return { ok: false, error: "You do not have permission to do that." };
-    if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message || "Please check the form." };
-    if (e instanceof UserError) return { ok: false, error: e.message };
+    if (e instanceof z.ZodError) {
+      const key = e.issues[0]?.path[0];
+      return { ok: false, error: e.issues[0]?.message || "Please check the form.", ...(typeof key === "string" ? { field: key } : {}) };
+    }
+    if (e instanceof UserError) return { ok: false, error: e.message, ...(e.field ? { field: e.field } : {}) };
     if (pgCode(e) === "23505") return { ok: false, error: "That slug or name is already in use." };
     console.error("[admin action]", e);
     return { ok: false, error: "Something went wrong. Please try again." };

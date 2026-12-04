@@ -57,7 +57,7 @@ export default async function LeadDashboard({ searchParams }: { searchParams: Pr
         <div className="card kpi"><span className="meta">Collected from these leads</span><strong>{rupees(rev)}</strong></div>
       </section>
       {total === 0 ? <Empty title="No leads in this period">Try a longer period or another branch.</Empty> : (
-        <div className="grid-2">
+        <div className="stack">
           <section className="card stack" aria-labelledby="src-h">
             <h2 id="src-h">By source</h2>
             <div className="table-wrap">

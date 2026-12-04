@@ -446,3 +446,7 @@ body:has(.adm) { animation: none; background: #F8FAFC; }
 body:has(.adm[data-theme="dark"]) { background: #0B1210; }
 /* Public .card is a flex column and .filters adds a top margin; filter bars in the CRM are rows. */
 .adm .card.filters { flex-direction: row; margin-top: 0; }
+.adm .form-grid.one { grid-template-columns: minmax(0, 1fr); }
+.adm .field-err { display: block; color: var(--err); font-size: 13px; font-weight: 600; margin-top: 4px; }
+.adm .field-err::before { content: "✕ "; }
+.adm [aria-invalid="true"] { border-color: var(--err) !important; box-shadow: 0 0 0 1px var(--err); }

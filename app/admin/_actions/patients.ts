@@ -182,8 +182,8 @@ export async function updatePatientExtras(fd: FormData) {
     let guardianId: number | null = null;
     if (d.guardianCode) {
       const [g] = await db().select({ id: patients.id }).from(patients).where(eq(patients.code, d.guardianCode));
-      if (!g) throw new UserError(`No patient with code ${d.guardianCode}.`);
-      if (g.id === d.id) throw new UserError("A patient cannot be their own guardian.");
+      if (!g) throw new UserError(`No patient with code ${d.guardianCode}.`, "guardianCode");
+      if (g.id === d.id) throw new UserError("A patient cannot be their own guardian.", "guardianCode");
       guardianId = g.id;
     }
     const [cur] = await db().select({ consent: patients.consent, code: patients.code }).from(patients).where(eq(patients.id, d.id));
@@ -206,8 +206,8 @@ export async function mergePatient(fd: FormData) {
     if (!can(s.role, "patients.all")) throw new UserError("Only reception and managers can merge records.");
     const d = z.object({ id, intoCode: z.string().trim().min(1, "Enter the code of the record to keep.").max(20).transform((v) => v.toUpperCase()) }).parse(formObj(fd));
     const [into] = await db().select({ id: patients.id, mergedInto: patients.mergedInto }).from(patients).where(eq(patients.code, d.intoCode));
-    if (!into) throw new UserError(`No patient with code ${d.intoCode}.`);
-    if (into.id === d.id) throw new UserError("Pick a different record to keep.");
+    if (!into) throw new UserError(`No patient with code ${d.intoCode}.`, "intoCode");
+    if (into.id === d.id) throw new UserError("Pick a different record to keep.", "intoCode");
     if (into.mergedInto) throw new UserError("That record was itself merged. Use the record it points to.");
     const move = { patientId: into.id };
     await db().update(planItems).set(move).where(eq(planItems.patientId, d.id));

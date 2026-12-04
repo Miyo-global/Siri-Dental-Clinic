@@ -252,7 +252,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
                     <label key={k} className="check"><input type="checkbox" name={k} defaultChecked={!!v} /> {l}</label>
                   ))}
                 </fieldset>
-                <div className="form-grid">
+                <div className="form-grid one">
                   <label className="field"><span>Branch</span><select name="branchId" defaultValue={pt.branchId ?? ""}><option value="">Not set</option>{brs.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
                   <label className="field"><span>Guardian patient code</span><input name="guardianCode" maxLength={20} defaultValue={guardian[0]?.code ?? ""} placeholder="For minors, e.g. SD-000012" /></label>
                   <label className="field"><span>Insurer</span><input name="insurer" maxLength={120} defaultValue={pt.insurer ?? ""} /></label>
