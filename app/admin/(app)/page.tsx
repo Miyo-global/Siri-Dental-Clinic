@@ -5,7 +5,9 @@ import { db, schema } from "@/lib/db";
 import { requireStaff } from "@/lib/admin/guard";
 import { formatIst } from "@/lib/admin/ist";
 import { publishDueScheduled } from "@/lib/admin/scheduler";
+import { can, usesBlog } from "@/lib/permissions";
 import { Empty, PageHead, STATUS, StatusBadge } from "../_components/ui";
+import { CrmOverview } from "./_overview/CrmOverview";
 
 export const metadata = { title: "Overview", robots: { index: false, follow: false } };
 
@@ -13,6 +15,8 @@ const { posts, auditLog } = schema;
 
 export default async function Overview() {
   const s = await requireStaff();
+  const crm = can(s.role, "crm.view");
+  if (!usesBlog(s.role)) return <CrmOverview role={s.role} name={s.name} />;
   after(() => publishDueScheduled().catch((e) => console.error("[scheduler]", e)));
   const [counts, recent, scheduled, review] = await Promise.all([
     db().select({ status: posts.status, n: sql<number>`count(*)::int` }).from(posts).groupBy(posts.status),
@@ -23,8 +27,11 @@ export default async function Overview() {
   const by = Object.fromEntries(counts.map((c) => [c.status, c.n]));
   return (
     <>
-      <PageHead eyebrow="Editorial console" title={`Welcome back, ${s.name.split(" ")[0]}`} sub="What needs attention across the blog today."
-        actions={<Link href="/admin/posts/new" className="btn primary">Create new post</Link>} />
+      {crm ? <CrmOverview role={s.role} name={s.name} /> : (
+        <PageHead eyebrow="Editorial console" title={`Welcome back, ${s.name.split(" ")[0]}`} sub="What needs attention across the blog today."
+          actions={<Link href="/admin/posts/new" className="btn primary">Create new post</Link>} />
+      )}
+      {crm && <h2 className="eyebrow">Blog</h2>}
       <section className="stats" aria-label="Posts by status">
         {(["published", "in_review", "scheduled", "approved", "draft"] as const).map((k) => (
           <Link key={k} href={`/admin/posts?status=${k}`} className="card stat">
