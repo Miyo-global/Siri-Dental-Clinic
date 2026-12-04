@@ -1,0 +1,142 @@
+import Link from "next/link";
+import { Fragment } from "react";
+import { notFound } from "next/navigation";
+import { asc, eq } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
+import { can } from "@/lib/permissions";
+import { requireStaff } from "@/lib/admin/guard";
+import { formatIst } from "@/lib/admin/ist";
+import { LEAD_SOURCES, LEAD_STAGES, sourceLabel, stageLabel } from "@/lib/crm/format";
+import type { Utm } from "@/lib/db/schema";
+import { addLeadNote, assignLead, convertLead, setStage, updateLead } from "../../../_actions/leads";
+import { ActionForm } from "../../../_components/ActionForm";
+import { SoonButton } from "../../../_components/Soon";
+import { Denied, PageHead, Pill } from "../../../_components/ui";
+import css from "../leads.module.css";
+
+export const metadata = { title: "Lead", robots: { index: false, follow: false } };
+
+const { leads, messages, patients, user } = schema;
+const UTM_LABELS: [keyof Utm, string][] = [
+  ["source", "UTM source"], ["medium", "UTM medium"], ["campaign", "Campaign"], ["term", "Term"], ["content", "Content"],
+  ["gclid", "Google click id"], ["fbclid", "Facebook click id"], ["landing", "Landing page"], ["referrer", "Referrer"],
+];
+
+export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
+  const s = await requireStaff();
+  if (!can(s.role, "leads.view")) return <Denied what="leads" />;
+  const leadId = Number((await params).id);
+  if (!Number.isInteger(leadId) || leadId <= 0) notFound();
+  const [[l], thread, staffAll] = await Promise.all([
+    db().select({ lead: leads, patientCode: patients.code }).from(leads).leftJoin(patients, eq(patients.id, leads.patientId)).where(eq(leads.id, leadId)),
+    db().select({ m: messages, author: user.name }).from(messages).leftJoin(user, eq(user.id, messages.authorUserId)).where(eq(messages.leadId, leadId)).orderBy(asc(messages.createdAt)).limit(300),
+    db().select({ id: user.id, name: user.name, role: user.role }).from(user).where(eq(user.active, true)).orderBy(user.name),
+  ]);
+  if (!l) notFound();
+  const lead = l.lead;
+  const edit = can(s.role, "leads.edit");
+  const staff = staffAll.filter((u) => can(u.role, "leads.edit"));
+  const tone = LEAD_STAGES.find((x) => x.id === lead.stage)?.tone ?? "neutral";
+  const utm = UTM_LABELS.filter(([k]) => lead.utm[k]);
+
+  return (
+    <>
+      <PageHead eyebrow="Lead" title={lead.name}
+        sub={<><Pill tone={tone} icon="•">{stageLabel(lead.stage)}</Pill> {sourceLabel(lead.source)} · added {formatIst(lead.createdAt)}{lead.touches > 1 ? ` · ${lead.touches} touches` : ""}</>}
+        actions={<>
+          {lead.patientId
+            ? <Link className="btn" href={`/admin/patients/${lead.patientId}`}>Open patient {l.patientCode}</Link>
+            : edit && (
+              <ActionForm action={convertLead} success="Converted. The patient record is linked above." className="inline" confirm="Create a patient record from this lead? If a patient already has this phone, the lead is linked to them.">
+                <input type="hidden" name="id" value={lead.id} />
+                <button className="btn primary">Convert to patient</button>
+              </ActionForm>
+            )}
+          <SoonButton what="booking">Book appointment</SoonButton>
+          <Link className="btn ghost" href={`/admin/inbox?lead=${lead.id}`}>Open in inbox</Link>
+        </>} />
+
+      <div className="grid-2">
+        <section className="card stack" aria-labelledby="contact-h">
+          <h2 id="contact-h">Contact and details</h2>
+          <ActionForm action={updateLead} success="Lead updated.">
+            <input type="hidden" name="id" value={lead.id} />
+            <fieldset className="bare form-grid" disabled={!edit}>
+              <label className="field"><span>Name</span><input name="name" required maxLength={120} defaultValue={lead.name} /></label>
+              <label className="field"><span>Phone</span><input name="phone" type="tel" defaultValue={lead.phone ?? ""} /></label>
+              <label className="field"><span>Email</span><input name="email" type="email" defaultValue={lead.email ?? ""} /></label>
+              <label className="field"><span>Source</span>
+                <select name="source" defaultValue={lead.source}>{LEAD_SOURCES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+              </label>
+              <label className="field"><span>Service of interest</span><input name="service" maxLength={200} defaultValue={lead.service ?? ""} /></label>
+              <label className="field"><span>Estimated value (₹)</span><input name="value" inputMode="decimal" defaultValue={lead.valuePaise ? String(lead.valuePaise / 100) : ""} placeholder="25000" /></label>
+            </fieldset>
+            {edit && <div className="row"><button className="btn primary">Save details</button></div>}
+          </ActionForm>
+        </section>
+
+        <div className="stack">
+          <section className="card stack" aria-labelledby="stage-h">
+            <h2 id="stage-h">Stage and owner</h2>
+            {edit ? (
+              <>
+                <ActionForm action={setStage} success="Stage updated.">
+                  <input type="hidden" name="id" value={lead.id} />
+                  <div className="form-grid">
+                    <label className="field"><span>Stage</span>
+                      <select name="stage" defaultValue={lead.stage}>{LEAD_STAGES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+                    </label>
+                    <label className="field"><span>Lost reason (when lost)</span><input name="lostReason" maxLength={300} defaultValue={lead.lostReason ?? ""} placeholder="Price, distance, chose another clinic" /></label>
+                  </div>
+                  <div className="row"><button className="btn">Update stage</button></div>
+                </ActionForm>
+                <ActionForm action={assignLead} success="Owner updated.">
+                  <input type="hidden" name="id" value={lead.id} />
+                  <div className="row">
+                    <label className="field"><span>Assigned to</span>
+                      <select name="userId" defaultValue={lead.assignedTo ?? ""}><option value="">Nobody</option>{staff.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
+                    </label>
+                    <button className="btn">Assign</button>
+                  </div>
+                </ActionForm>
+              </>
+            ) : (
+              <p>{stageLabel(lead.stage)}{lead.lostReason ? `: ${lead.lostReason}` : ""}</p>
+            )}
+          </section>
+
+          <section className="card stack" aria-labelledby="src-h">
+            <h2 id="src-h">Where they came from</h2>
+            <dl className={css.dl}>
+              <dt>Source</dt><dd>{sourceLabel(lead.source)}</dd>
+              {utm.map(([k, label]) => <Fragment key={k}><dt>{label}</dt><dd>{lead.utm[k]}</dd></Fragment>)}
+              <dt>Last contact</dt><dd>{formatIst(lead.lastContactAt) || "None"}</dd>
+            </dl>
+            {utm.length === 0 && <p className="meta">No campaign tags were captured for this lead.</p>}
+          </section>
+        </div>
+      </div>
+
+      <section className="card stack" aria-labelledby="thread-h">
+        <h2 id="thread-h">Messages and notes</h2>
+        {thread.length === 0 ? <p className="meta">Nothing yet.</p> : (
+          <div className="thread">
+            {thread.map(({ m, author }) => (
+              <div key={m.id} className={`bubble${m.direction === "out" ? " out" : ""}`}>
+                {m.body}
+                <div className="meta">{m.channel === "note" ? "Note" : m.channel} · {m.direction === "in" ? "received" : m.status} · {formatIst(m.createdAt)}{author ? ` · ${author}` : ""}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        {edit && (
+          <ActionForm action={addLeadNote} success="Note added." reset>
+            <input type="hidden" name="id" value={lead.id} />
+            <label className="field"><span>Add a note</span><textarea name="body" rows={3} maxLength={4000} required /></label>
+            <div className="row"><button className="btn">Add note</button></div>
+          </ActionForm>
+        )}
+      </section>
+    </>
+  );
+}
