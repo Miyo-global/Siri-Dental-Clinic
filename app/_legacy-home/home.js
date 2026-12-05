@@ -218,8 +218,7 @@
 
   const form = $('#form');
   const min = new Date(); form.day.min = min.toISOString().slice(0, 10);
-  // Online booking is not live: save the request as a lead, toast "coming soon", keep WhatsApp as the fallback.
-  const SOON_BOOKING = 'Online booking is coming soon. For now, call or WhatsApp us and we will fix a time.'; // lib/coming-soon.ts SOON.booking
+  // A day-only request is saved as a lead; exact times are picked on /book. WhatsApp stays as the fallback.
   const okEl = $('#ok');
   form.addEventListener('submit', async e => {
     e.preventDefault();
@@ -240,12 +239,11 @@
       saved = res.ok;
     } catch (_) {}
     btn.disabled = false;
-    window.dispatchEvent(new CustomEvent('sd-toast', { detail: SOON_BOOKING }));
     const wa = document.createElement('a');
     wa.href = `https://wa.me/${CLINIC_WA}?text=${encodeURIComponent(msg)}`;
     wa.target = '_blank'; wa.rel = 'noopener'; wa.textContent = 'Message us on WhatsApp';
     okEl.textContent = saved
-      ? 'Thank you, we have your request. Online booking is coming soon, so we will call you back to fix a time. In a hurry? '
+      ? 'Thank you, we have your request and will call you back to fix a time. Want an exact time now? Pick one at siridental.clinic/book, or '
       : 'We could not send your request just now. Please ';
     okEl.append(wa, '.');
     form.classList.add('sent');

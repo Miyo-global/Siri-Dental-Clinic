@@ -88,8 +88,18 @@ export async function runAutomations(event: CrmEvent, data: Data): Promise<void>
           detail: { message: renderTemplate(a.message, ctx), event, leadId: lead?.id ?? null, patientId: patient?.id ?? null },
         });
         return ["success", "Staff notified"];
-      case "book_appointment":
-        return ["skipped", "Booking is coming soon. This step does nothing yet."];
+      case "book_appointment": {
+        if (!lead && !patient) return ["skipped", "Not about a lead or patient"];
+        const { waitlist } = schema;
+        const open = await db().select({ id: waitlist.id }).from(waitlist)
+          .where(and(eq(waitlist.status, "waiting"), lead ? eq(waitlist.leadId, lead.id) : eq(waitlist.patientId, patient!.id))).limit(1);
+        if (open.length) return ["skipped", "Already on the waitlist"];
+        await db().insert(waitlist).values({
+          leadId: lead?.id ?? null, patientId: patient?.id ?? lead?.patientId ?? null, name: (lead ?? patient)!.name, phone,
+          branchId: lead?.branchId ?? patient?.branchId ?? null, note: `Added by automation ${automationId}${lead?.service ? `: ${lead.service}` : ""}`,
+        });
+        return ["success", "Added to the booking waitlist"];
+      }
       case "webhook": {
         const r = await postSigned(a.url, process.env.AUTOMATION_WEBHOOK_SECRET || null, event, { ...data, __viaAutomation: undefined });
         return [r.status === "success" ? "success" : "failed", r.error ?? `Delivered (${r.responseCode})`];

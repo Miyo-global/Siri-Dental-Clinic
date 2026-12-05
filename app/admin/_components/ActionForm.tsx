@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTransition, type ReactNode } from "react";
 import { toast } from "./toast";
 
-type R = { ok: true } | { ok: false; error: string; field?: string };
+type R = { ok: true; id?: number } | { ok: false; error: string; field?: string };
 
 /** Puts the message under the input it belongs to and moves focus there. Cleared on the next submit. */
 function showFieldError(form: HTMLFormElement, field: string | undefined, msg: string): boolean {
@@ -36,6 +36,7 @@ export function ActionForm({
   confirm?: string;
   success?: string;
   className?: string;
+  /** Where to go on success. "{id}" is replaced with the id the action returned. */
   redirectTo?: string;
   reset?: boolean;
   label?: string;
@@ -61,7 +62,7 @@ export function ActionForm({
               toast(success, "success");
               if (hideClosest) (form.closest(hideClosest) as HTMLElement | null)?.setAttribute("hidden", "");
               if (reset) form.reset();
-              if (redirectTo) router.push(redirectTo);
+              if (redirectTo) router.push(redirectTo.replace("{id}", String(r.id ?? "")));
               else router.refresh();
             } else if (!showFieldError(form, r.field, r.error)) toast(r.error, "error");
           } catch {

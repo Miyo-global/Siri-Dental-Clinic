@@ -1,13 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { CATEGORIES, SERVICES, serviceBySlug } from "@/lib/services";
-import { SOON } from "@/lib/coming-soon";
 import { getUtm } from "@/lib/utm";
-import { siteToast } from "./SiteToast";
 import styles from "./site.module.css";
 
 const ENQUIRE_EVENT = "sd-enquire";
-type Enquire = { slug?: string; booking?: boolean };
+type Enquire = { slug?: string };
 
 function enquire(detail: Enquire) {
   window.dispatchEvent(new CustomEvent<Enquire>(ENQUIRE_EVENT, { detail }));
@@ -18,9 +16,9 @@ export function AskButton({ slug, name }: { slug: string; name: string }) {
   return <button type="button" className="btn btn-ghost" onClick={() => enquire({ slug })} aria-label={`Ask about ${name}`}>Ask about this</button>;
 }
 
-/** Online booking is not live: toast, then send the visitor to the enquiry form marked as a booking request. */
+/** Goes to the booking page, with the treatment picked when given. */
 export function BookButton({ slug, label = "Book a visit" }: { slug?: string; label?: string }) {
-  return <button type="button" className="btn btn-primary" onClick={() => { siteToast(SOON.booking); enquire({ slug, booking: true }); }}>{label}</button>;
+  return <a className="btn btn-primary" href={slug ? `/book?service=${encodeURIComponent(slug)}` : "/book"}>{label}</a>;
 }
 
 export type LeadResult = { ok?: boolean; message?: string; error?: string };
@@ -43,7 +41,6 @@ const digits = (v: string) => v.replace(/\D/g, "");
 
 export function LeadForm({ id = "enquiry", source = "website" }: { id?: string; source?: "website" }) {
   const form = useRef<HTMLFormElement>(null);
-  const booking = useRef(false);
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState("");
 
@@ -56,7 +53,6 @@ export function LeadForm({ id = "enquiry", source = "website" }: { id?: string; 
     const on = (e: Event) => {
       const d = (e as CustomEvent<Enquire>).detail || {};
       pick(d.slug);
-      if (d.booking) booking.current = true;
       const f = form.current;
       if (!f) return;
       f.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
@@ -88,7 +84,6 @@ export function LeadForm({ id = "enquiry", source = "website" }: { id?: string; 
     const r = await postLead({
       name, phone, email: email || undefined, source,
       service: svc?.leadService, message: val("message") || undefined,
-      intent: booking.current ? "booking" : undefined,
       company: val("company"),
     });
     if (r.ok) setState("done");

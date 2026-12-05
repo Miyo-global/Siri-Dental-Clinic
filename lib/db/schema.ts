@@ -521,6 +521,64 @@ export const tasks = pgTable("tasks", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/* --------------------------------------------------------- Appointments */
+
+export const appointmentStatusEnum = pgEnum("appointment_status", ["requested", "booked", "arrived", "in_chair", "completed", "cancelled", "no_show"]);
+
+/**
+ * One visit. `kind` is "booked" (holds a time with a doctor) or "walk_in" (queued, may overlap).
+ * A database exclusion constraint (0005) stops two booked visits overlapping for one doctor.
+ */
+export const appointments = pgTable("appointments", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").references(() => patients.id, { onDelete: "cascade" }),
+  leadId: integer("lead_id").references(() => leads.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  branchId: integer("branch_id").notNull().references(() => branches.id, { onDelete: "restrict" }),
+  doctorId: integer("doctor_id").references(() => doctors.id, { onDelete: "set null" }),
+  treatmentId: integer("treatment_id").references(() => treatments.id, { onDelete: "set null" }),
+  reason: text("reason"),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  status: appointmentStatusEnum("status").notNull().default("booked"),
+  kind: text("kind").notNull().default("booked"),
+  source: text("source").notNull().default("staff"),
+  notes: text("notes"),
+  arrivedAt: timestamp("arrived_at", { withTimezone: true }),
+  seatedAt: timestamp("seated_at", { withTimezone: true }),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  cancelReason: text("cancel_reason"),
+  remindedAt: timestamp("reminded_at", { withTimezone: true }),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("appointments_starts_idx").on(t.startsAt),
+  index("appointments_doctor_idx").on(t.doctorId, t.startsAt),
+  index("appointments_branch_idx").on(t.branchId, t.startsAt),
+  index("appointments_patient_idx").on(t.patientId),
+]);
+
+export const waitlist = pgTable("waitlist", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").references(() => patients.id, { onDelete: "cascade" }),
+  leadId: integer("lead_id").references(() => leads.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  branchId: integer("branch_id").references(() => branches.id, { onDelete: "set null" }),
+  doctorId: integer("doctor_id").references(() => doctors.id, { onDelete: "set null" }),
+  treatmentId: integer("treatment_id").references(() => treatments.id, { onDelete: "set null" }),
+  earliest: text("earliest"),
+  latest: text("latest"),
+  preferred: text("preferred").notNull().default("any"),
+  note: text("note"),
+  status: text("status").notNull().default("waiting"),
+  appointmentId: integer("appointment_id").references(() => appointments.id, { onDelete: "set null" }),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("waitlist_status_idx").on(t.status)]);
+
 export const doctorLeave = pgTable("doctor_leave", {
   id: serial("id").primaryKey(),
   doctorId: integer("doctor_id").notNull().references(() => doctors.id, { onDelete: "cascade" }),

@@ -15,7 +15,7 @@ const BLOG_EDITOR = [
 const CRM_ALL = [
   "crm.view", "patients.view", "patients.edit", "patients.clinical", "leads.view", "leads.edit", "inbox.use",
   "invoices.view", "invoices.edit", "invoices.void", "reports.view", "automations.manage", "webhooks.manage",
-  "connectors.manage", "crm.settings", "patients.all", "campaigns.manage",
+  "connectors.manage", "crm.settings", "patients.all", "campaigns.manage", "appointments.view", "appointments.edit",
 ] as const;
 
 export type Action =
@@ -28,14 +28,14 @@ const MATRIX: Record<Role, readonly Action[]> = {
   owner: EVERYTHING,
   admin: EVERYTHING,
   // Manager runs the clinic day to day: no clinical notes, no integrations.
-  manager: ["crm.view", "patients.view", "patients.edit", "patients.all", "leads.view", "leads.edit", "inbox.use", "invoices.view",
+  manager: ["crm.view", "appointments.view", "appointments.edit", "patients.view", "patients.edit", "patients.all", "leads.view", "leads.edit", "inbox.use", "invoices.view",
     "invoices.edit", "invoices.void", "reports.view", "automations.manage", "campaigns.manage", "crm.settings", "users.manage", "audit.view"],
   // Receptionist: every patient, never clinical notes.
-  receptionist: ["crm.view", "patients.view", "patients.edit", "patients.all", "leads.view", "leads.edit", "inbox.use", "invoices.view", "invoices.edit"],
-  // Doctor: clinical access, own patients only (no patients.all).
-  doctor: ["crm.view", "patients.view", "patients.edit", "patients.clinical", "invoices.view"],
-  // Assistant: chairside help for the doctors they work with, no clinical notes.
-  assistant: ["crm.view", "patients.view"],
+  receptionist: ["crm.view", "appointments.view", "appointments.edit", "patients.view", "patients.edit", "patients.all", "leads.view", "leads.edit", "inbox.use", "invoices.view", "invoices.edit"],
+  // Doctor: clinical access, own patients and own appointments only (no patients.all).
+  doctor: ["crm.view", "appointments.view", "appointments.edit", "patients.view", "patients.edit", "patients.clinical", "invoices.view"],
+  // Assistant: chairside help in their branches (check in, seat, finish), no clinical notes.
+  assistant: ["crm.view", "patients.view", "appointments.view", "appointments.edit"],
   // Marketing: leads and campaigns, no clinical data and no patient records.
   marketing: ["crm.view", "leads.view", "leads.edit", "inbox.use", "reports.view", "automations.manage", "campaigns.manage", ...BLOG_EDITOR],
   // Vendor support: read only, every page view is written to the audit log.

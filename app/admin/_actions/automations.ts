@@ -2,6 +2,7 @@
 
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { can } from "@/lib/permissions";
 import { db, schema } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { act, formObj, UserError } from "@/lib/admin/guard";
@@ -52,6 +53,8 @@ export async function saveAutomation(fd: FormData) {
       if (found.length !== new Set(staffIds).size) throw new UserError("Choose an active staff member to assign to.");
     }
     for (const a of d.actions) if (a.type === "webhook") {
+      // A webhook step sends the event's patient details outside the clinic; only roles that may see them can add one.
+      if (!can(s.role, "webhooks.manage") && !can(s.role, "patients.all")) throw new UserError("Only the owner or a manager can add a webhook step.");
       try { await assertSafeTarget(a.url); } catch (e) { throw new UserError((e as Error).message); }
     }
     const values = { name: d.name, trigger: d.trigger, conditions: d.conditions, actions: d.actions, active: d.active === "1", updatedAt: new Date() };

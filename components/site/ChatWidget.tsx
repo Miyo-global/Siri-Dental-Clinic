@@ -1,11 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { BUSINESS } from "@/lib/site";
-import { SOON } from "@/lib/coming-soon";
 import { CATEGORIES, WHATSAPP_HREF } from "@/lib/services";
 import { getUtm } from "@/lib/utm";
 import { postLead } from "./LeadForm";
-import { siteToast } from "./SiteToast";
 import styles from "./site.module.css";
 
 type Msg = { from: "bot" | "me"; text: string; link?: { href: string; label: string } };
@@ -24,7 +22,7 @@ function answer(t: Topic): Msg {
     case "Treatments": return { from: "bot", text: `We offer ${CATEGORIES.map((c) => c.name.toLowerCase()).join(", ")}.`, link: { href: "/treatments", label: "See all treatments" } };
     case "Prices": return { from: "bot", text: "Every mouth is different, so we tell you the cost after a check-up and before anything starts. No surprises. Leave your number if you would like a person to call you." };
     case "Timings": return { from: "bot", text: `We are open ${hours}. You can find us at ${BUSINESS.street}, ${BUSINESS.locality}.`, link: { href: "/contact", label: "Contact and directions" } };
-    case "Book a visit": return { from: "bot", text: `${SOON.booking} Leave your number below and we will call you to fix a time.` };
+    case "Book a visit": return { from: "bot", text: "You can pick a branch and a free time online, and we confirm it by call or WhatsApp. Or leave your number below and we will call you.", link: { href: "/book", label: "Book a visit online" } };
     case "Talk to a person": return { from: "bot", text: "A person from the clinic will reply. Leave your number below, or message us on WhatsApp.", link: { href: WHATSAPP_HREF, label: "Message us on WhatsApp" } };
   }
 }
@@ -44,7 +42,6 @@ export function ChatWidget() {
   useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [msgs, askNumber]);
 
   function pick(t: Topic) {
-    if (t === "Book a visit") siteToast(SOON.booking);
     setMsgs((m) => [...m, { from: "me", text: t }, answer(t)]);
     setAsked((a) => (a.includes(t) ? a : [...a, t]));
     if (t === "Book a visit" || t === "Talk to a person" || t === "Prices") setAskNumber(true);

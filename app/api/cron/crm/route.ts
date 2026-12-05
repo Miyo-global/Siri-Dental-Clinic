@@ -1,10 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
-import { and, eq, gt, inArray, isNull, lt } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lt } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { emit } from "@/lib/crm/events";
 import { invoiceShareUrl } from "@/lib/crm/payments";
 import { rupees } from "@/lib/crm/format";
 import { istDayKey } from "@/lib/admin/ist";
+import { addDays, istDayRange } from "@/lib/crm/appointments";
+import { appointmentEvent } from "@/lib/crm/booking";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -20,8 +22,8 @@ function authorised(req: Request) {
 const REMIND_ON_DAY = new Set([1, 7, 14, 30]);
 
 /**
- * Daily CRM job. Raises invoice.overdue on days 1, 7, 14 and 30 past due, and lead.untouched for new
- * leads nobody has answered yet.
+ * Daily CRM job. Raises invoice.overdue on days 1, 7, 14 and 30 past due, lead.untouched for new
+ * leads nobody has answered yet, and appointment.tomorrow once for every visit booked for tomorrow.
  * ponytail: Vercel Hobby runs crons once a day, so "untouched after N hours" is checked daily; move to hourly on Pro.
  */
 export async function GET(req: Request) {
@@ -44,5 +46,18 @@ export async function GET(req: Request) {
   for (const l of waiting) {
     await emit("lead.untouched", { id: l.id, name: l.name, phone: l.phone, source: l.source, service: l.service, hoursWaiting: Math.round((Date.now() - l.createdAt.getTime()) / 36e5) });
   }
-  return Response.json({ ok: true, overdue, untouched: waiting.length, at: new Date().toISOString() });
+  const { appointments } = schema;
+  // The cron runs once a day, so the window starts a few hours from now (not at midnight): a visit booked after
+  // yesterday's run for this morning still gets its reminder. Templates use {{when}}, not the word "tomorrow".
+  const { to } = istDayRange(addDays(today, 1));
+  const tomorrow = await db().update(appointments).set({ remindedAt: new Date() })
+    .where(and(eq(appointments.status, "booked"), isNull(appointments.remindedAt), gte(appointments.startsAt, new Date(Date.now() + 3 * 36e5)), lt(appointments.startsAt, to)))
+    .returning({ id: appointments.id });
+  for (const a of tomorrow) {
+    try { await emit("appointment.tomorrow", await appointmentEvent(a.id)); } catch (e) {
+      console.error("[cron] reminder", a.id, e);
+      await db().update(appointments).set({ remindedAt: null }).where(eq(appointments.id, a.id));
+    }
+  }
+  return Response.json({ ok: true, overdue, untouched: waiting.length, reminders: tomorrow.length, at: new Date().toISOString() });
 }

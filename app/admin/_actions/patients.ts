@@ -215,6 +215,8 @@ export async function mergePatient(fd: FormData) {
     await db().update(schema.invoices).set(move).where(eq(schema.invoices.patientId, d.id));
     await db().update(schema.messages).set(move).where(eq(schema.messages.patientId, d.id));
     await db().update(schema.leads).set(move).where(eq(schema.leads.patientId, d.id));
+    await db().update(schema.appointments).set(move).where(eq(schema.appointments.patientId, d.id));
+    await db().update(schema.waitlist).set(move).where(eq(schema.waitlist.patientId, d.id));
     await db().update(patients).set({ mergedInto: into.id, status: "inactive", updatedAt: new Date() }).where(eq(patients.id, d.id));
     await audit(s, "patient.merge", "patient", into.id, { from: d.id });
     return { id: into.id };

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { asc, desc, eq, or } from "drizzle-orm";
+import { and, asc, desc, eq, or } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
@@ -10,7 +10,8 @@ import {
   ageFromDob, FDI_LOWER, FDI_UPPER, GENDERS, NOTE_KINDS, OPEN_PLAN, openPlanTotal, parseTeeth, PLAN_STATUSES,
   planStatusLabel, RESTRICTED_NOTE_KINDS, waLink,
 } from "@/lib/crm/patient-utils";
-import { canSeePatient } from "@/lib/crm/scope";
+import { appointmentScope, canSeePatient } from "@/lib/crm/scope";
+import { apptStatus, istParts, time12 } from "@/lib/crm/appointments";
 import { audit } from "@/lib/audit";
 import { addNote, deletePlanItem, mergePatient, setPlanItemStatus, updatePatientExtras } from "../../../_actions/patients";
 import { ActionForm } from "../../../_components/ActionForm";
@@ -51,7 +52,8 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
   const branchName = brs.find((b) => b.id === pt.branchId)?.name;
   const c = pt.consent ?? {};
   const canEdit = can(s.role, "patients.edit");
-  const [plan, notes, invs, msgs, lds, cat, docs] = await Promise.all([
+  const seeVisits = can(s.role, "appointments.view");
+  const [plan, notes, invs, msgs, lds, cat, docs, visits] = await Promise.all([
     db().select({ i: planItems, doctor: doctors.name }).from(planItems).leftJoin(doctors, eq(doctors.id, planItems.doctorId))
       .where(eq(planItems.patientId, id)).orderBy(asc(planItems.createdAt)),
     db().select({ n: patientNotes, author: user.name }).from(patientNotes).leftJoin(user, eq(user.id, patientNotes.authorUserId))
@@ -66,6 +68,11 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
       .from(treatments).where(eq(treatments.active, true)).orderBy(asc(treatments.sort), asc(treatments.name)) : Promise.resolve([]),
     clinical ? db().select({ id: doctors.id, name: doctors.name }).from(doctors)
       .where(pt.doctorId ? or(eq(doctors.active, true), eq(doctors.id, pt.doctorId)) : eq(doctors.active, true)).orderBy(asc(doctors.name)) : Promise.resolve([]),
+    seeVisits
+      ? db().select({ id: schema.appointments.id, startsAt: schema.appointments.startsAt, status: schema.appointments.status, kind: schema.appointments.kind, doctor: doctors.name, branch: schema.branches.name, reason: schema.appointments.reason })
+        .from(schema.appointments).innerJoin(schema.branches, eq(schema.branches.id, schema.appointments.branchId)).leftJoin(doctors, eq(doctors.id, schema.appointments.doctorId))
+        .where(and(eq(schema.appointments.patientId, id), appointmentScope(s))).orderBy(desc(schema.appointments.startsAt)).limit(30)
+      : Promise.resolve([]),
   ]);
 
   const age = ageFromDob(pt.dob);
@@ -95,6 +102,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
     ...notes.map(({ n, author }) => ({ at: n.createdAt, kind: noteLabel(n.kind), text: hidden(n.kind) ? `Added by ${author ?? "staff"}` : `${n.body.slice(0, 140)}${n.body.length > 140 ? "…" : ""}` })),
     ...plan.map(({ i }) => ({ at: i.updatedAt, kind: "Treatment plan", text: `${i.title}${i.tooth ? ` (tooth ${i.tooth})` : ""}: ${planStatusLabel(i.status)}` })),
     ...invs.map((i) => ({ at: i.createdAt, kind: "Invoice", text: `${i.number}, ${rupees(i.totalPaise)}, ${INVOICE_STATUS[i.status]?.label ?? i.status}` })),
+    ...visits.map((v) => ({ at: v.startsAt, kind: v.kind === "walk_in" ? "Walk-in" : "Visit", text: `${v.branch}${v.doctor ? `, ${v.doctor}` : ""}: ${apptStatus(v.status).label}` })),
     ...msgs.map((m) => ({ at: m.createdAt, kind: `${m.direction === "in" ? "Message from patient" : "Message sent"} (${m.channel})`, text: m.body.slice(0, 140) })),
   ].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 20);
 
@@ -105,7 +113,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
           {can(s.role, "patients.edit") && <Link className="btn" href={`/admin/patients/${id}/edit`}>Edit</Link>}
           {can(s.role, "invoices.edit") && <Link className="btn" href={`/admin/invoices/new?patient=${id}`}>New invoice</Link>}
           {can(s.role, "inbox.use") && <Link className="btn" href={`/admin/inbox?patient=${id}`}>Message</Link>}
-          <SoonButton what="appointments" className="btn primary">Schedule visit</SoonButton>
+          {can(s.role, "appointments.edit") && !pt.mergedInto && <Link className="btn primary" href={`/admin/appointments/new?patient=${id}`}>Schedule visit</Link>}
         </>
       } />
 
@@ -146,6 +154,22 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
 
       <div className={css.layout}>
         <div className="stack">
+          {seeVisits && (() => {
+            const now = new Date().getTime();
+            const upcoming = visits.filter((v) => v.startsAt.getTime() >= now - 36e5 && ["requested", "booked", "arrived", "in_chair"].includes(v.status)).reverse();
+            const past = visits.filter((v) => !upcoming.includes(v)).slice(0, 6);
+            const row = (v: (typeof visits)[number]) => {
+              const st = apptStatus(v.status), { day, time } = istParts(v.startsAt);
+              return <li key={v.id}><span><Link href={`/admin/appointments/${v.id}`} className="strong">{formatIstDate(v.startsAt)}, {time12(time)}</Link> <span className="meta">{v.branch}{v.doctor ? ` · ${v.doctor}` : ""}{v.reason ? ` · ${v.reason}` : ""}</span></span><Pill tone={st.tone} icon={st.icon}>{st.label}</Pill><span className="sr-only">{day}</span></li>;
+            };
+            return (
+              <section className="card stack" aria-labelledby="visits-h">
+                <div className="row between"><h2 id="visits-h">Visits</h2>{can(s.role, "appointments.edit") && !pt.mergedInto && <Link className="btn sm" href={`/admin/appointments/new?patient=${id}`}>Book</Link>}</div>
+                {upcoming.length ? <ul className="list" aria-label="Upcoming">{upcoming.map(row)}</ul> : <p className="meta">No upcoming visit.</p>}
+                {past.length > 0 && <><h3 className="eyebrow">Earlier</h3><ul className="list">{past.map(row)}</ul></>}
+              </section>
+            );
+          })()}
           <section className="card stack" aria-labelledby="plan-h">
             <div className="row between"><h2 id="plan-h">Treatment plan</h2><span className="meta">Open items: <strong className="num">{rupees(openTotal)}</strong></span></div>
             {plan.length === 0 ? <p className="meta">No plan items yet.</p> : (

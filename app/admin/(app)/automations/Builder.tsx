@@ -7,7 +7,6 @@ import type { CrmEvent } from "@/lib/crm/events";
 import { LEAD_STAGES } from "@/lib/crm/format";
 import { ACTION_LABEL, EVENT_FIELDS, EVENT_LABEL, EVENT_LIST, OPS, SAMPLE_DATA, describeAction, matches } from "@/lib/crm/automation-rules";
 import { qaSample, saveAutomation } from "../../_actions/automations";
-import { SoonButton } from "../../_components/Soon";
 import { toast } from "../../_components/toast";
 import css from "./automations.module.css";
 
@@ -142,10 +141,9 @@ export function Builder({ initial, staff }: { initial: Initial; staff: Staff[] }
         </ol>
         <p className="meta">Add a step</p>
         <div className={css.stepButtons}>
-          {(Object.keys(BLANK) as ActionType[]).filter((t) => t !== "book_appointment").map((t) => (
+          {(Object.keys(BLANK) as ActionType[]).map((t) => (
             <button key={t} type="button" className="btn sm" onClick={() => setActs((x) => [...x, BLANK[t]])}>+ {ACTION_LABEL[t]}</button>
           ))}
-          <SoonButton what="appointments" className="btn sm is-soon">+ {ACTION_LABEL.book_appointment} <span className="soon-tag">Soon</span></SoonButton>
         </div>
       </section>
 
@@ -211,7 +209,7 @@ function ActionInputs({ a, staff, onChange }: { a: AutomationAction; staff: Staf
     case "notify_staff":
       return <label className="field"><span>Note for staff</span><input value={a.message} maxLength={500} onChange={(e) => onChange({ ...a, message: e.target.value })} /></label>;
     case "book_appointment":
-      return <p className="meta">Booking is coming soon. This step is skipped when the automation runs.</p>;
+      return <p className="meta">Puts the lead or patient on the waitlist (once). Reception offers them a time from Appointments, Waitlist.</p>;
     case "webhook":
       return <label className="field"><span>https URL</span><input type="url" value={a.url} maxLength={500} onChange={(e) => onChange({ ...a, url: e.target.value })} /></label>;
   }
