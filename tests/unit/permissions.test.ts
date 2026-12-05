@@ -38,6 +38,8 @@ describe("clinic CRM roles", () => {
     ["users.manage", true, false, false, false],
     ["audit.view", true, false, false, false],
     ["post.publish", true, false, false, true],
+    ["appointments.view", true, true, true, false],
+    ["appointments.edit", true, true, true, false],
   ];
   it.each(grid)("%s", (action, owner, receptionist, doctor, marketing) => {
     expect(can("owner", action)).toBe(owner);
@@ -71,6 +73,12 @@ describe("clinic CRM roles", () => {
   it("marketing and support cannot open patient records", () => {
     expect(can("marketing", "patients.view")).toBe(false);
     expect(can("support", "patients.view")).toBe(false);
+  });
+  it("appointments follow patient access: assistant works the queue, support and marketing see none", () => {
+    expect(can("assistant", "appointments.edit")).toBe(true);
+    expect(can("manager", "appointments.edit")).toBe(true);
+    expect(can("support", "appointments.view")).toBe(false);
+    expect(can("marketing", "appointments.view")).toBe(false);
   });
   it("support is read only and patient has nothing", () => {
     for (const a of ["leads.edit", "invoices.edit", "patients.edit", "users.manage"] as const) expect(can("support", a)).toBe(false);

@@ -5,6 +5,7 @@ import { AUDIT_EVERY_VIEW, can, ROLE_LABEL, usesBlog } from "@/lib/permissions";
 import { headers } from "next/headers";
 import { audit } from "@/lib/audit";
 import { requireStaff } from "@/lib/admin/guard";
+import { appointmentScope } from "@/lib/crm/scope";
 import { SideMenu, type NavItem } from "../_components/Nav";
 import { SignOut } from "../_components/SignOut";
 import { ThemeToggle } from "../_components/ThemeToggle";
@@ -14,15 +15,17 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   const s = await requireStaff();
   if (AUDIT_EVERY_VIEW.includes(s.role)) await audit(s, "support.page_view", "page", (await headers()).get("x-adm-path") ?? "/admin");
   const blog = usesBlog(s.role);
-  const [[review], [fresh]] = await Promise.all([
+  const [[review], [fresh], [req]] = await Promise.all([
     blog ? db().select({ n: sql<number>`count(*)::int` }).from(schema.posts).where(eq(schema.posts.status, "in_review")) : Promise.resolve([{ n: 0 }]),
     can(s.role, "leads.view") ? db().select({ n: sql<number>`count(*)::int` }).from(schema.leads).where(and(eq(schema.leads.stage, "new"))) : Promise.resolve([{ n: 0 }]),
+    can(s.role, "appointments.view") ? db().select({ n: sql<number>`count(*)::int` }).from(schema.appointments).where(and(eq(schema.appointments.status, "requested"), appointmentScope(s))) : Promise.resolve([{ n: 0 }]),
   ]);
+  const requested = req.n || undefined;
   const C = "Clinic", G = "Growth", B = "Blog", A = "Admin";
   const items: (NavItem & { show: boolean })[] = [
     { href: "/admin", label: "Overview", show: true },
     { href: "/admin/patients", label: "Patients", group: C, show: can(s.role, "patients.view") },
-    { href: "/admin/appointments", label: "Calendar", group: C, soon: true, show: can(s.role, "crm.view") },
+    { href: "/admin/appointments", label: "Appointments", badge: requested, group: C, show: can(s.role, "appointments.view") },
     { href: "/admin/invoices", label: "Invoices", group: C, show: can(s.role, "invoices.view") },
     { href: "/admin/leads", label: "Leads", badge: fresh.n, group: G, show: can(s.role, "leads.view") },
     { href: "/admin/inbox", label: "Inbox", group: G, show: can(s.role, "inbox.use") },

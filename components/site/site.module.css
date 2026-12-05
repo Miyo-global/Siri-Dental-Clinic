@@ -87,3 +87,11 @@
 .details address{font:600 19px/1.35 var(--display);font-style:normal;color:var(--deep)}
 .details a{color:var(--deep);text-underline-offset:4px;text-decoration-color:var(--line)}
 .row{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+.times{border:0;margin:0;padding:0;display:grid;gap:10px;min-width:0}
+.times legend{font-weight:600;font-size:15px;color:var(--text-primary);padding:0;margin-bottom:6px}
+.timeGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:260px;overflow:auto;padding:2px}
+.form .timeOpt{display:block;position:relative;font-weight:500;gap:0}
+.form .timeOpt input{position:absolute;opacity:0;inset:0;width:100%;height:100%;min-height:0;margin:0;cursor:pointer}
+.timeOpt span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1.5px solid #6F928C;border-radius:12px;background:var(--canvas);font-size:15px}
+.timeOpt input:checked+span{background:var(--deep);border-color:var(--deep);color:#fff;font-weight:700}
+.timeOpt input:focus-visible+span{box-shadow:0 0 0 4px rgba(158,214,200,.55)}

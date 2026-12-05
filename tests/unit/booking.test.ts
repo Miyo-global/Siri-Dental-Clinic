@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { comingSoon, SOON } from "@/lib/coming-soon";
+import { parseHours } from "@/lib/crm/appointments";
 import { CATEGORIES, SERVICES } from "@/lib/services";
 
-describe("booking is coming soon", () => {
-  it("returns the booking message and never succeeds", () => {
-    const r = comingSoon("booking");
+describe("coming soon helper", () => {
+  it("never succeeds and no longer covers booking", () => {
+    const r = comingSoon("feature");
     expect(r.ok).toBe(false);
     expect(r.soon).toBe(true);
-    expect(r.message).toBe(SOON.booking);
+    expect(r.message).toBe(SOON.feature);
+    expect("booking" in SOON).toBe(false);
   });
+});
+
+describe("booking uses the clinic's opening hours", () => {
+  it("matches the hours on the site", () => expect(parseHours("9:30 AM to 9:00 PM, all days")).toEqual({ open: 570, close: 1260 }));
 });
 
 describe("services catalogue", () => {

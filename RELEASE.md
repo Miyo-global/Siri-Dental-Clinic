@@ -23,19 +23,18 @@ The first PR (#3, clinic CRM and public site) was merged before the full Streaml
 - Inbox: one thread per lead or patient across WhatsApp, SMS, email and notes. Canned replies from templates. "Suggest a reply" drafts a rule-based answer that staff must read before sending; no patient data goes to an AI service.
 - Campaigns and templates: a campaign only reaches people with marketing consent and consent for that channel; everyone else is skipped and counted.
 - Invoices: line items, discount, GST, Indian financial-year numbering (`SD/2026-27/0001`), payments, advance deposits, refunds, void, UPI QR for the balance (set the UPI ID in Clinic setup), share by WhatsApp or email. Download as PDF, PNG, JPG, DOCX; print; share (Web Share with the PDF, WhatsApp link, copy link). Lists export as CSV and XLSX.
-- Automations: the spec event catalogue (lead, patient, invoice, payment, message, consent and automation events), five starter automations saved switched off, a step builder, a tester that can use the newest QA-TEST record, and a run log. "Book appointment" steps show Coming soon.
-- A daily cron (`/api/cron/crm`, 03:30 UTC) emits `invoice.overdue` on days 1, 7, 14 and 30 and `lead.untouched`. Vercel Hobby only allows daily crons, so "untouched for 2 hours" is checked once a day until the plan changes.
+- Automations: the spec event catalogue (lead, patient, invoice, payment, message, consent and automation events), eight starter automations saved switched off (three are for visits: confirmation, day-before reminder, staff alert for an online request), a step builder, a tester that can use the newest QA-TEST record, and a run log. The "Add to the booking waitlist" step puts the lead or patient on the waitlist once.
+- A daily cron (`/api/cron/crm`, 03:30 UTC) emits `invoice.overdue` on days 1, 7, 14 and 30, `lead.untouched`, and `appointment.tomorrow` once per booked visit for the next day. Vercel Hobby only allows daily crons, so "untouched for 2 hours" is checked once a day until the plan changes.
 - Webhooks: signed outgoing endpoints with retries and a delivery log; incoming endpoints for WhatsApp, Meta lead ads, Razorpay, ElevenLabs and a generic signed feed. Payloads carry `api_version` and the `X-Siri-Version` header. Replay any delivery. A per-clinic catch hook for Zapier and Make. Each connector can be switched off.
+- Appointments: today's queue (waiting, in the chair, done, with waiting time), day list, week grid (click an empty cell to book), online requests to confirm, and a waitlist. Book by patient, lead or new caller with live free times per doctor; walk-ins go straight into the queue; check in, seat, finish, no-show, cancel with a reason, move to another time, notes and history. The database refuses two booked visits for the same doctor at the same time. Check-in registers a lead as a patient. Doctors book only into their own column; assistants only in their branches. Support and Marketing have no access. Patient 360 shows upcoming and past visits; Reception and Doctor home pages list today's visits; the Owner dashboard counts them. Events: `appointment.requested`, `booked`, `rescheduled`, `cancelled`, `checked_in`, `completed`, `no_show` (also sent to webhooks).
 - Connectors page (Practo and Justdial show "Awaiting vendor access"), Reports with CSV and Excel export, Clinic setup (doctors and their website flag, doctor leave, 15 branches and hours, treatment catalogue, invoice details), Audit log, My account (theme, language, notifications, password).
 - Light and dark mode (follows the device until a person picks one).
 
 **Public site (www.siridental.clinic)**
-- `/treatments`, `/contact`, `/locations` (15 branches), `/doctors` (only doctors marked for the website with a confirmed spelling), `/about` and `/book` (Coming soon, takes an enquiry), a scripted chat assistant (says plainly a person will reply), first-touch UTM capture on every form. The blog is unchanged.
+- `/treatments`, `/contact`, `/locations` (15 branches), `/doctors` (only doctors marked for the website with a confirmed spelling), `/about` and `/book` (pick a branch, day and free time; saved as a lead with source "Booking widget" and a requested visit that reception confirms; the slot is held, rate-limited, and Book buttons across the site link here), a scripted chat assistant (says plainly a person will reply), first-touch UTM capture on every form. The blog is unchanged.
 
 ## What says "Coming soon" on purpose
 
-- Online booking: every Book button and the home booking form show "Online booking is coming soon" and still save the request as a lead (source "Booking widget").
-- Appointments, calendar, check-in, walk-in and waitlist in the CRM (the screens exist; every action shows Coming soon and nothing is written).
 - X-ray and photo uploads on Patient 360.
 - Google Business Profile connector.
 - Any WhatsApp, SMS or email send while that connector has no credentials (the message is saved and marked "not sent").
@@ -76,4 +75,4 @@ QA-TEST data on `main`: 14 patients (codes `QA-00001` to `QA-00014`), 20 leads, 
 
 ## Database
 
-Migrations `drizzle/0003_crm.sql` and `drizzle/0004_streamline.sql` are applied to both Neon branches (`main` for production, `beta`). It only adds tables and enum values. The treatment catalogue and placeholder doctors are seeded on `main`.
+Migrations `drizzle/0003_crm.sql`, `drizzle/0004_streamline.sql` and `drizzle/0005_appointments.sql` are applied to both Neon branches (`main` for production, `beta`). They only add tables, enum values and constraints (0005 adds `appointments`, `waitlist`, the `btree_gist` extension and the no-double-booking constraint). Apply migrations with `npm run db:migrate` only: the constraint lives in hand-written SQL, so `drizzle-kit push` would drop it. The treatment catalogue and placeholder doctors are seeded on `main`.

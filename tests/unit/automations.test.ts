@@ -43,14 +43,26 @@ describe("runStatus", () => {
 describe("full-spec events and starter automations", async () => {
   const { WEBHOOK_EVENTS, EVENTS, isWebhookEvent } = await import("@/lib/crm/events");
   const { TEMPLATES, matches: m } = await import("@/lib/crm/automation-rules");
-  it("webhook events match the spec and carry no appointment events", () => {
-    expect([...WEBHOOK_EVENTS].sort()).toEqual(["automation.run_finished", "consent.updated", "invoice.created", "invoice.overdue", "invoice.paid",
+  it("webhook events match the spec, including the visit lifecycle", () => {
+    expect([...WEBHOOK_EVENTS].sort()).toEqual(["appointment.booked", "appointment.cancelled", "appointment.checked_in", "appointment.completed",
+      "appointment.no_show", "appointment.requested", "appointment.rescheduled", "automation.run_finished", "consent.updated", "invoice.created", "invoice.overdue", "invoice.paid",
       "lead.created", "lead.stage_changed", "lead.updated", "message.received", "message.sent", "patient.created", "patient.updated", "payment.failed"]);
-    expect(EVENTS.some((e) => e.startsWith("appointment."))).toBe(false);
     expect(isWebhookEvent("lead.untouched")).toBe(false);
+    expect(isWebhookEvent("appointment.tomorrow")).toBe(false);
+    expect(EVENTS).toContain("appointment.tomorrow");
   });
-  it("ships the five starter automations", () => {
-    expect(TEMPLATES.map((t) => t.key)).toEqual(["new-lead", "untouched", "paid-thanks", "overdue", "consented-campaign"]);
+  it("ships the starter automations, visit messages included", () => {
+    expect(TEMPLATES.map((t) => t.key)).toEqual(["new-lead", "untouched", "paid-thanks", "overdue", "consented-campaign", "visit-confirmed", "visit-reminder", "online-request"]);
+  });
+  it("visit templates only use fields the visit events carry", async () => {
+    const { SAMPLE_DATA, renderTemplate } = await import("@/lib/crm/automation-rules");
+    for (const t of TEMPLATES.filter((x) => x.trigger.startsWith("appointment."))) {
+      const a = t.actions[0]!;
+      const text = a.type === "send_whatsapp" ? a.template : a.type === "notify_staff" ? a.message : "";
+      const out = renderTemplate(text, SAMPLE_DATA[t.trigger]);
+      expect(out).not.toMatch(/\s,|\{\{/);
+      expect(out).toContain("Siri Dental Vijayawada");
+    }
   });
   it("gte compares numbers", () => {
     expect(m([{ field: "hoursWaiting", op: "gte", value: "2" }], { hoursWaiting: 3 })).toBe(true);

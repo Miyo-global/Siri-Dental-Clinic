@@ -10,7 +10,6 @@ import { LEAD_SOURCES, LEAD_STAGES, responseTime, sourceLabel, stageLabel } from
 import type { Utm } from "@/lib/db/schema";
 import { addLeadNote, assignLead, convertLead, setStage, updateLead, updateLeadPlan } from "../../../_actions/leads";
 import { ActionForm } from "../../../_components/ActionForm";
-import { SoonButton } from "../../../_components/Soon";
 import { Denied, PageHead, Pill } from "../../../_components/ui";
 import css from "../leads.module.css";
 
@@ -53,7 +52,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                 <button className="btn primary">Convert to patient</button>
               </ActionForm>
             )}
-          <SoonButton what="appointments">Book appointment</SoonButton>
+          {can(s.role, "appointments.edit") && <Link className="btn" href={`/admin/appointments/new?lead=${lead.id}`}>Book appointment</Link>}
           <Link className="btn ghost" href={`/admin/inbox?lead=${lead.id}`}>Open in inbox</Link>
         </>} />
 

@@ -18,6 +18,14 @@ export const EVENT_LABEL: Record<CrmEvent, string> = {
   "consent.updated": "Consent changes",
   "automation.run_finished": "An automation finishes",
   "lead.untouched": "Lead untouched for some hours",
+  "appointment.requested": "Visit is requested online",
+  "appointment.booked": "Visit is booked or confirmed",
+  "appointment.rescheduled": "Visit moves to another time",
+  "appointment.cancelled": "Visit is cancelled",
+  "appointment.checked_in": "Patient checks in",
+  "appointment.completed": "Visit is finished",
+  "appointment.no_show": "Patient does not turn up",
+  "appointment.tomorrow": "Visit is tomorrow (daily reminder)",
 };
 
 /** Same as EVENTS in events.ts, without importing it (events.ts lazy-loads server code). */
@@ -26,6 +34,7 @@ export const EVENT_LIST = Object.keys(EVENT_LABEL) as CrmEvent[];
 /** Fields staff can test in conditions, per trigger. */
 export const EVENT_FIELDS: Record<CrmEvent, { id: string; label: string }[]> = (() => {
   const lead = [{ id: "source", label: "Source" }, { id: "service", label: "Service" }, { id: "name", label: "Name" }, { id: "utm.campaign", label: "Campaign" }];
+  const appt = [{ id: "branch", label: "Branch" }, { id: "doctor", label: "Doctor" }, { id: "treatment", label: "Treatment" }, { id: "kind", label: "Booked or walk-in" }, { id: "bookedBy", label: "Booked by (staff, website)" }];
   return {
     "lead.created": lead,
     "lead.updated": [...lead, { id: "stage", label: "Stage" }],
@@ -41,8 +50,21 @@ export const EVENT_FIELDS: Record<CrmEvent, { id: string; label: string }[]> = (
     "lead.untouched": [...lead, { id: "hoursWaiting", label: "Hours waiting" }],
     "message.received": [{ id: "channel", label: "Channel" }, { id: "body", label: "Message text" }],
     "message.sent": [{ id: "channel", label: "Channel" }, { id: "body", label: "Message text" }],
+    "appointment.requested": appt,
+    "appointment.booked": appt,
+    "appointment.rescheduled": appt,
+    "appointment.cancelled": appt,
+    "appointment.checked_in": appt,
+    "appointment.completed": appt,
+    "appointment.no_show": appt,
+    "appointment.tomorrow": appt,
   };
 })();
+
+const APPT_SAMPLE = {
+  id: 31, patientId: 55, leadId: 101, name: "Priya Reddy", phone: "+919876543210", branch: "Siri Dental Vijayawada", doctor: "Dr. Siri",
+  treatment: "Teeth cleaning", date: "2026-12-10", time: "10:30 AM", when: "Thu, 10 Dec at 10:30 AM", kind: "booked", bookedBy: "staff",
+};
 
 export const SAMPLE_DATA: Record<CrmEvent, Record<string, unknown>> = {
   "lead.created": { id: 101, name: "Priya Reddy", phone: "+919876543210", source: "website", service: "Teeth cleaning", utm: { campaign: "monsoon" } },
@@ -59,6 +81,14 @@ export const SAMPLE_DATA: Record<CrmEvent, Record<string, unknown>> = {
   "lead.untouched": { id: 101, name: "Priya Reddy", source: "website", service: "Braces", hoursWaiting: 3 },
   "message.received": { leadId: 101, channel: "whatsapp", body: "Is the clinic open on Sunday?", name: "Priya Reddy" },
   "message.sent": { leadId: 101, channel: "whatsapp", body: "Yes, from 10 to 2.", name: "Priya Reddy" },
+  "appointment.requested": APPT_SAMPLE,
+  "appointment.booked": APPT_SAMPLE,
+  "appointment.rescheduled": APPT_SAMPLE,
+  "appointment.cancelled": APPT_SAMPLE,
+  "appointment.checked_in": APPT_SAMPLE,
+  "appointment.completed": APPT_SAMPLE,
+  "appointment.no_show": APPT_SAMPLE,
+  "appointment.tomorrow": APPT_SAMPLE,
 };
 
 export const OPS: { id: AutomationCondition["op"]; label: string }[] = [
@@ -68,7 +98,7 @@ export const OPS: { id: AutomationCondition["op"]; label: string }[] = [
 export const ACTION_LABEL: Record<AutomationAction["type"], string> = {
   assign: "Assign lead to", set_stage: "Move lead to stage", add_tag: "Tag patient", send_whatsapp: "Send WhatsApp",
   send_sms: "Send SMS", send_email: "Send email", notify_staff: "Notify staff", webhook: "Post to a webhook",
-  book_appointment: "Book appointment",
+  book_appointment: "Add to the booking waitlist",
 };
 
 export function getPath(data: unknown, path: string): unknown {
@@ -117,7 +147,7 @@ export function describeAction(a: AutomationAction, data: Record<string, unknown
     case "send_email": return `Email "${renderTemplate(a.subject, data)}": ${renderTemplate(a.body, data)}`;
     case "notify_staff": return `Notify staff: ${renderTemplate(a.message, data)}`;
     case "webhook": return `POST to ${a.url}`;
-    case "book_appointment": return "Book an appointment (coming soon, skipped)";
+    case "book_appointment": return "Add the person to the booking waitlist so reception can offer a time";
   }
 }
 
@@ -152,5 +182,20 @@ export const TEMPLATES: Template[] = [
     key: "consented-campaign", name: "Marketing consent given: send welcome offer", trigger: "consent.updated",
     conditions: [{ field: "consent.marketing", op: "eq", value: "true" }],
     actions: [{ type: "send_whatsapp", template: "Hi {{name}}, thank you for joining Siri Dental updates. Reply STOP any time to opt out." }],
+  },
+  {
+    key: "visit-confirmed", name: "Visit booked: send confirmation", trigger: "appointment.booked",
+    conditions: [],
+    actions: [{ type: "send_whatsapp", template: "Hi {{name}}, your visit at {{branch}} is confirmed for {{when}}. Reply here if you need to change it." }],
+  },
+  {
+    key: "visit-reminder", name: "Upcoming visit: reminder", trigger: "appointment.tomorrow",
+    conditions: [],
+    actions: [{ type: "send_whatsapp", template: "Hi {{name}}, a reminder of your visit at {{branch}} on {{when}}. Reply here if you need to change it." }],
+  },
+  {
+    key: "online-request", name: "Visit requested online: alert reception", trigger: "appointment.requested",
+    conditions: [],
+    actions: [{ type: "notify_staff", message: "{{name}} asked for {{when}} at {{branch}}. Confirm it in Appointments, Requests." }],
   },
 ];
