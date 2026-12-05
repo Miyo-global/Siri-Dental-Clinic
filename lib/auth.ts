@@ -24,7 +24,7 @@ export async function mayCreateAccount(email: string): Promise<boolean> {
 }
 
 function trustedOrigins() {
-  const list = ["https://adm.siridental.clinic", "https://beta.siridental.clinic", "http://localhost:3000"];
+  const list = ["https://adm.siridental.clinic", "https://crm.siridental.clinic", "https://beta.siridental.clinic", "http://localhost:3000"];
   if (process.env.NEXT_PUBLIC_SITE_URL) list.push(process.env.NEXT_PUBLIC_SITE_URL);
   if (process.env.VERCEL_URL) list.push(`https://${process.env.VERCEL_URL}`);
   if (process.env.VERCEL_BRANCH_URL) list.push(`https://${process.env.VERCEL_BRANCH_URL}`);
