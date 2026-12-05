@@ -61,7 +61,7 @@ export function BookingFields({ branches, doctors, initial, excludeId, minDay }:
       <label className="field"><span>Date</span><input type="date" name="day" required min={minDay} value={day} onChange={(e) => setDay(e.target.value)} /></label>
       <label className="field"><span>Length</span>
         <select name="duration" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-          {DURATIONS.map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h${m % 60 ? ` ${m % 60} min` : ""}`}</option>)}
+          {DURATIONS.map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`}</option>)}
         </select>
       </label>
       <label className="field"><span>Time (IST)</span><input type="time" name="time" required step={300} value={time} onChange={(e) => setTime(e.target.value)} /></label>

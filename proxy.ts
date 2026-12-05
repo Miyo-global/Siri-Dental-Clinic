@@ -4,7 +4,7 @@ import { isLiveInComingSoon, SITE_MODE } from "./lib/site";
 const NOINDEX = "noindex, nofollow";
 
 function isAdminHost(host: string) {
-  return host.startsWith("adm.") || host.startsWith("adm-") || host.startsWith("adm.localhost");
+  return host.startsWith("adm.") || host.startsWith("adm-") || host.startsWith("crm.");
 }
 
 async function lookupRedirect(req: NextRequest, path: string) {

@@ -108,6 +108,8 @@
 .adm fieldset.bare, .adm fieldset.checklist { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; }
 .adm form.inline { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .adm form.inline > fieldset { display: contents; }
+/* ActionForm wraps fields in a fieldset; let them join the form's own grid. */
+.adm form.form-grid > fieldset.bare { display: contents; }
 .adm .grow { flex: 1; }
 .adm .row-form, .adm .row-form > fieldset { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .adm .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }

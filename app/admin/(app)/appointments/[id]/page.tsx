@@ -17,6 +17,12 @@ import css from "../calendar.module.css";
 
 export const metadata = { title: "Appointment", robots: { index: false, follow: false } };
 
+const HISTORY: Record<string, string> = {
+  create: "Booked", walk_in: "Walk-in added", reschedule: "Moved to another time", notes: "Details saved", booked: "Confirmed",
+  arrived: "Checked in", in_chair: "Seated", completed: "Finished", cancelled: "Cancelled", no_show: "Marked no-show",
+  undo_booked: "Check-in undone", undo_arrived: "Back to waiting",
+};
+
 const longDay = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
 
 export default async function AppointmentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -88,7 +94,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
         {editable && (
           <section className="card stack" aria-labelledby="notes-h">
             <h2 id="notes-h">{a.patientId ? "Notes" : "Details and notes"}</h2>
-            <ActionForm action={saveAppointmentNotes} className="form-grid" label="Visit notes">
+            <ActionForm action={saveAppointmentNotes} className="form-grid one" label="Visit notes">
               <input type="hidden" name="id" value={a.id} />
               {!a.patientId && <>
                 <label className="field"><span>Name</span><input name="name" required maxLength={120} defaultValue={a.name} /></label>
@@ -131,8 +137,8 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
       <section className="card" aria-labelledby="hist-h">
         <h2 id="hist-h">History</h2>
         <ul className="list">
-          {history.map((h) => <li key={h.id}><span><code>{h.action.replace("appointment.", "")}</code></span><span className="meta">{h.userEmail || "system"} · {formatIst(h.createdAt)}</span></li>)}
-          <li><span><code>created</code> <span className="meta">{a.source === "website" ? "from the website" : a.source}</span></span><span className="meta">{formatIst(a.createdAt)}</span></li>
+          {history.map((h) => <li key={h.id}><span className="strong">{HISTORY[h.action.replace("appointment.", "")] ?? h.action.replace("appointment.", "").replace(/_/g, " ")}</span><span className="meta">{h.userEmail || "system"} · {formatIst(h.createdAt)}</span></li>)}
+          <li><span><span className="strong">Created</span> <span className="meta">{a.source === "website" ? "from the website" : "by staff"}</span></span><span className="meta">{formatIst(a.createdAt)}</span></li>
         </ul>
       </section>
       <p><Link className="btn ghost" href={`/admin/appointments?view=day&day=${day}`}>Back to {day === today ? "today" : "that day"}</Link></p>
