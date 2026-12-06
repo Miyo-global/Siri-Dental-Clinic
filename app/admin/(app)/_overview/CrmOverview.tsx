@@ -8,6 +8,7 @@ import { appointmentScope, patientScope } from "@/lib/crm/scope";
 import { apptStatus, istParts, time12 } from "@/lib/crm/appointments";
 import { formatIst } from "@/lib/admin/ist";
 import { Empty, PageHead, Pill } from "../../_components/ui";
+import { fillDays, Trend } from "./Trend";
 
 const { leads, patients, invoices, payments, auditLog, branches, planItems, patientNotes, doctors, tasks, appointments } = schema;
 
@@ -84,6 +85,18 @@ async function OwnerDashboard({ s, branch }: { s: StaffSession; branch?: string 
     can(s.role, "audit.view") ? db().select().from(auditLog).where(inArray(auditLog.entity, ["lead", "patient", "invoice", "automation", "webhook"])).orderBy(desc(auditLog.createdAt)).limit(8) : Promise.resolve([]),
   ]);
   const maxSrc = Math.max(1, ...bySource.map((b) => b.n));
+  const d14 = istMidnight(13);
+  const istDay = (c: unknown) => sql<string>`to_char((${c} at time zone 'Asia/Kolkata')::date, 'YYYY-MM-DD')`;
+  const [leadDays, payDays, visits, stages] = await Promise.all([
+    seeLeads ? db().select({ day: istDay(leads.createdAt), n: sql<number>`count(*)::int` }).from(leads).where(and(bLead, gte(leads.createdAt, d14))).groupBy(sql`1`) : Promise.resolve([]),
+    seeMoney ? db().select({ day: istDay(payments.paidAt), n: sql<number>`coalesce(sum(${payments.amountPaise}), 0)::int` }).from(payments).innerJoin(invoices, eq(invoices.id, payments.invoiceId)).where(and(bInv, gte(payments.paidAt, d14))).groupBy(sql`1`) : Promise.resolve([]),
+    todaysVisits(s),
+    seeLeads ? db().select({ stage: leads.stage, n: sql<number>`count(*)::int` }).from(leads).where(and(bLead, gte(leads.createdAt, month))).groupBy(leads.stage) : Promise.resolve([]),
+  ]);
+  const stageN = new Map(stages.map((x) => [x.stage, x.n]));
+  const funnel = (["new", "contacted", "qualified", "consultation_booked", "visited", "won"] as const).map((id) => ({ id, n: stageN.get(id) ?? 0 }));
+  const maxStage = Math.max(1, ...funnel.map((f) => f.n));
+  const leadSeries = fillDays(leadDays, 14), paySeries = fillDays(payDays, 14);
   const seeVisits = can(s.role, "appointments.view");
   const [visitsToday] = seeVisits
     ? await db().select({ n: sql<number>`count(*)::int`, waiting: sql<number>`count(*) filter (where ${appointments.status} = 'arrived')::int`, requested: sql<number>`count(*) filter (where ${appointments.status} = 'requested')::int` })
@@ -111,6 +124,36 @@ async function OwnerDashboard({ s, branch }: { s: StaffSession; branch?: string 
         {seeVisits && <Link href={`/admin/appointments?view=today${bId ? `&branch=${bId}` : ""}`} className="card kpi"><span className="eyebrow">Visits today</span><strong>{visitsToday.n}</strong><span className="meta">{visitsToday.waiting} waiting now{visitsToday.requested ? ` · ${visitsToday.requested} to confirm` : ""}</span></Link>}
         {seePatients && <Link href="/admin/patients" className="card kpi"><span className="eyebrow">Active patients</span><strong>{pts.n}</strong><span className="meta">Across the directory</span></Link>}
       </section>
+
+      {(seeLeads || seeMoney) && (
+        <div className="grid-2">
+          {seeLeads && <Trend title="New leads, last 14 days" days={leadSeries} total={String(leadSeries.reduce((a, d) => a + d.n, 0))} />}
+          {seeMoney && <Trend title="Collected, last 14 days" days={paySeries} fmt={rupees} total={rupees(paySeries.reduce((a, d) => a + d.n, 0))} />}
+        </div>
+      )}
+
+      {(seeVisits || seeLeads) && (
+        <div className="grid-2">
+          {seeVisits && (
+            <section className="card">
+              <div className="row between"><h2>Today&apos;s visits</h2><Link className="btn sm" href="/admin/appointments?view=today">Open day</Link></div>
+              {visits.length ? <VisitList rows={visits.slice(0, 8)} /> : <Empty title="No visits booked today" />}
+            </section>
+          )}
+          {seeLeads && (
+            <section className="card">
+              <h2>Pipeline, last 30 days</h2>
+              {funnel.map((f) => (
+                <div className="hbar" key={f.id}>
+                  <span>{stageLabel(f.id)}</span>
+                  <span className="bar" aria-hidden><span style={{ width: `${(f.n / maxStage) * 100}%` }} /></span>
+                  <span className="num">{f.n}</span>
+                </div>
+              ))}
+            </section>
+          )}
+        </div>
+      )}
 
       {!bId && (seeLeads || seeMoney) && (
         <section className="card flush">

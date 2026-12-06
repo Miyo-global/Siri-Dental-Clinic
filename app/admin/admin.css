@@ -476,3 +476,15 @@ body:has(.adm[data-theme="dark"]) { background: #0B1210; }
 .adm .pf-note { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
 .adm .demo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 8px; }
 .adm .demo-login { padding-bottom: 12px; border-bottom: 1px solid var(--line, rgba(127,127,127,.25)); }
+
+/* Dashboard trend charts: one accent hue, thin rounded bars, recessive axis. */
+.adm .trend-svg { width: 100%; height: auto; display: block; margin-top: 8px; }
+.adm .trend-bar { fill: var(--accent); }
+.adm .trend-hit { fill: transparent; }
+.adm .trend-hit:hover { fill: var(--hover); }
+.adm .trend-axis { stroke: var(--line-s); stroke-width: 1; }
+.adm .trend-tick { fill: var(--t2); font: 500 12px var(--fb); }
+.adm .trend-total { font: 700 20px/1 var(--fd); color: var(--deep); font-variant-numeric: tabular-nums; }
+.adm .kpi { border-top: 3px solid var(--accent); transition: transform .15s ease, box-shadow .15s ease; }
+.adm a.kpi:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgb(15 23 42 / .08); }
+@media (prefers-reduced-motion: reduce) { .adm a.kpi:hover { transform: none; } }
