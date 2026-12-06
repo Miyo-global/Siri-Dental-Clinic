@@ -33,7 +33,6 @@ async function resolveEmail(identifier: string): Promise<string | null> {
 export async function signInStaff(fd: FormData): Promise<Result> {
   const d = z.object({ identifier: z.string().trim().min(3).max(200), password: z.string().min(1).max(128) }).safeParse(formObj(fd));
   if (!d.success) return { ok: false, error: "Enter your email or mobile and your password." };
-  if (!(await rateLimit(`login:${await ip()}`, 10, 300))) return { ok: false, error: "Too many attempts. Please wait five minutes." };
   const email = await resolveEmail(d.data.identifier);
   if (!email) return { ok: false, error: GENERIC };
   try {
@@ -42,7 +41,7 @@ export async function signInStaff(fd: FormData): Promise<Result> {
   } catch (e) {
     const status = (e as { status?: string })?.status;
     if (status === "FORBIDDEN") return { ok: false, error: "This account is switched off. Ask the clinic owner." };
-    if (status === "TOO_MANY_REQUESTS") return { ok: false, error: "Too many attempts. Please wait a minute." };
+    if (status === "TOO_MANY_REQUESTS") return { ok: false, error: "Too many attempts. Please wait a few minutes and try again." };
     return { ok: false, error: GENERIC };
   }
 }
@@ -69,7 +68,10 @@ export async function requestReset(fd: FormData): Promise<Result<{ emailOn: bool
   if (email) {
     try {
       await auth().api.requestPasswordReset({ body: { email, redirectTo: "/admin/reset" }, headers: await headers() });
-    } catch { /* same answer whether or not the account exists */ }
+    } catch (e) {
+      // Same answer whether or not the account exists, except when the limit is hit.
+      if ((e as { status?: string })?.status === "TOO_MANY_REQUESTS") return { ok: false, error: "A reset link was sent recently. Check your inbox, or wait a minute and try again." };
+    }
   }
   return { ok: true, emailOn };
 }

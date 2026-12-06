@@ -1,11 +1,12 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { headers } from "next/headers";
 import { cache } from "react";
 import { and, eq, sql } from "drizzle-orm";
 import { sendOutbound } from "./crm/channels";
+import { rateLimit } from "./ratelimit";
 import { db, schema } from "./db";
 import type { Role } from "./permissions";
 
@@ -103,9 +104,26 @@ function makeAuth() {
         },
       },
     },
+    // Atomic per-IP and per-account limits for sign-in and reset. They run for HTTP calls and for the
+    // server actions (auth.api.*), which skip better-auth's own HTTP rate limiter.
+    hooks: { before: createAuthMiddleware(async (ctx) => {
+      const rule = AUTH_LIMITS[ctx.path];
+      if (!rule) return;
+      const email = String((ctx.body as { email?: unknown } | undefined)?.email ?? "").trim().toLowerCase();
+      const ip = (ctx.headers?.get("x-forwarded-for") ?? ctx.request?.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || "unknown";
+      const ok = (await rateLimit(`${rule.key}:ip:${ip}`, ...rule.ip)) && (!email || (await rateLimit(`${rule.key}:acct:${email}`, ...rule.account)));
+      if (!ok) throw new APIError("TOO_MANY_REQUESTS", { message: "Too many attempts. Please wait a few minutes and try again." });
+    }) },
     plugins: [nextCookies()],
   });
 }
+
+/** [max, windowSeconds] per IP and per account email. */
+const AUTH_LIMITS: Record<string, { key: string; ip: [number, number]; account: [number, number] }> = {
+  "/sign-in/email": { key: "signin", ip: [5, 60], account: [10, 900] },
+  "/request-password-reset": { key: "reset", ip: [3, 300], account: [1, 60] },
+  "/reset-password": { key: "resetpw", ip: [10, 300], account: [10, 300] },
+};
 
 export function auth() {
   if (!_auth) _auth = makeAuth();
