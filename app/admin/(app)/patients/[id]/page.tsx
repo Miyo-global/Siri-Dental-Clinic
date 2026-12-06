@@ -13,11 +13,13 @@ import {
 import { appointmentScope, canSeePatient } from "@/lib/crm/scope";
 import { apptStatus, istParts, time12 } from "@/lib/crm/appointments";
 import { audit } from "@/lib/audit";
-import { addNote, deletePlanItem, mergePatient, setPlanItemStatus, updatePatientExtras } from "../../../_actions/patients";
+import { addNote, deletePatientFile, deletePlanItem, mergePatient, setPlanItemStatus, updatePatientExtras } from "../../../_actions/patients";
 import { ActionForm } from "../../../_components/ActionForm";
-import { SoonButton } from "../../../_components/Soon";
 import { Denied, Empty, PageHead, Pill } from "../../../_components/ui";
 import { PlanItemForm } from "./PlanItemForm";
+import { FileUploader } from "./FileUploader";
+import { r2Configured } from "@/lib/r2";
+import { fileKindLabel, fileSize, isImageMime } from "@/lib/crm/patient-files";
 import css from "../patients.module.css";
 
 export const metadata = { title: "Patient", robots: { index: false, follow: false } };
@@ -53,6 +55,8 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
   const c = pt.consent ?? {};
   const canEdit = can(s.role, "patients.edit");
   const seeVisits = can(s.role, "appointments.view");
+  const files = clinical ? await db().select({ f: schema.patientFiles, by: user.name }).from(schema.patientFiles).leftJoin(user, eq(user.id, schema.patientFiles.uploadedBy))
+    .where(eq(schema.patientFiles.patientId, id)).orderBy(desc(schema.patientFiles.createdAt)) : null;
   const [plan, notes, invs, msgs, lds, cat, docs, visits] = await Promise.all([
     db().select({ i: planItems, doctor: doctors.name }).from(planItems).leftJoin(doctors, eq(doctors.id, planItems.doctorId))
       .where(eq(planItems.patientId, id)).orderBy(asc(planItems.createdAt)),
@@ -292,8 +296,34 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
           </section>
 
           <section className="card stack" aria-labelledby="img-h">
-            <div className="row between"><h2 id="img-h">X-rays and photos</h2><SoonButton what="feature" className="btn sm">Upload</SoonButton></div>
-            <p className="meta">Imaging storage is coming soon. Keep films in the practice system until then.</p>
+            <div className="row between"><h2 id="img-h">X-rays and photos</h2>{files && <span className="meta">{files.length} {files.length === 1 ? "file" : "files"}</span>}</div>
+            {!files ? <p className="meta">X-rays and photos are visible to clinicians only.</p> : (
+              <>
+                {files.length ? (
+                  <ul className="pf-grid">
+                    {files.map(({ f, by }) => (
+                      <li key={f.id} className="pf-item">
+                        <a href={`/api/admin/patient-files/${f.id}?open=1`} target="_blank" rel="noopener" className="pf-thumb" aria-label={`Open ${fileKindLabel(f.kind)} ${f.takenOn ?? ""}`}>
+                          {isImageMime(f.mime) ? <img src={`/api/admin/patient-files/${f.id}`} alt="" loading="lazy" /> : <span className="pf-doc" aria-hidden>PDF</span>}
+                        </a>
+                        <div className="row"><Pill tone={f.kind === "xray" ? "info" : "neutral"} icon={f.kind === "photo" ? "◉" : f.kind === "xray" ? "▣" : "▤"}>{fileKindLabel(f.kind)}</Pill><span className="meta">{f.takenOn ? formatIstDate(new Date(`${f.takenOn}T12:00:00+05:30`)) : formatIstDate(f.createdAt)}</span></div>
+                        {f.teeth && <p className="meta">Teeth {f.teeth}</p>}
+                        {f.note && <p className="pf-note">{f.note}</p>}
+                        <p className="meta">{fileSize(f.size)}{by ? ` · ${by}` : ""}</p>
+                        <div className="row">
+                          <a className="btn sm" href={`/api/admin/patient-files/${f.id}?open=1&download=1`}>Download</a>
+                          <ActionForm action={deletePatientFile} success="File deleted." confirm="Delete this file for good? It cannot be brought back." hideClosest=".pf-item">
+                            <input type="hidden" name="id" value={f.id} />
+                            <button className="btn sm ghost danger">Delete</button>
+                          </ActionForm>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="meta">No X-rays or photos yet.</p>}
+                {r2Configured() ? <FileUploader patientId={id} /> : <p className="meta">File storage is not set up yet. Ask the owner to add the R2 keys.</p>}
+              </>
+            )}
           </section>
 
           <section className="card stack" aria-labelledby="chart-h">

@@ -123,7 +123,7 @@ export function Builder({ initial, staff }: { initial: Initial; staff: Staff[] }
 
       <section className="card">
         <h2>Then</h2>
-        <p className="sub">Runs in order. Messages can use {"{{name}}"}, {"{{service}}"} and {"{{source}}"}.</p>
+        <p className="sub">Runs in order. Messages can use {Object.entries(SAMPLE_DATA[trigger] ?? {}).filter(([, v]) => typeof v === "string" || typeof v === "number").map(([k]) => `{{${k}}}`).join(", ")}.</p>
         <ol className={css.rows}>
           {acts.map((a, i) => (
             <li key={i} className={css.action}>

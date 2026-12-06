@@ -10,7 +10,7 @@ const csp = [
   `img-src 'self' data: blob: ${r2Hosts.map((h) => `https://${h}`).join(" ")}`,
   "font-src 'self' https://fonts.gstatic.com",
   `connect-src 'self' https://*.r2.cloudflarestorage.com`,
-  "media-src 'self'",
+  "media-src 'self' blob:", // the home hero video is buffered into a blob URL
   "frame-src https://www.youtube-nocookie.com https://player.vimeo.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",

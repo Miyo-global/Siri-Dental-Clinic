@@ -1,15 +1,16 @@
 import { sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { can } from "@/lib/permissions";
+import { can, usesBlog } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
 import { deleteTag, mergeTags, saveTag } from "../../_actions/content";
 import { ActionForm } from "../../_components/ActionForm";
-import { Empty, PageHead } from "../../_components/ui";
+import { Denied, Empty, PageHead } from "../../_components/ui";
 
 export const metadata = { title: "Tags", robots: { index: false, follow: false } };
 
 export default async function Tags() {
   const s = await requireStaff();
+  if (!usesBlog(s.role)) return <Denied what="the blog studio" />;
   const manage = can(s.role, "taxonomy.manage");
   const rows = await db().select({ t: schema.tags, n: sql<number>`(select count(*)::int from post_tags where post_tags.tag_id = ${schema.tags.id})` })
     .from(schema.tags).orderBy(schema.tags.name);

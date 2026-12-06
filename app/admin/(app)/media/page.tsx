@@ -1,19 +1,20 @@
 import { desc } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { can } from "@/lib/permissions";
+import { can, usesBlog } from "@/lib/permissions";
 import { r2Configured } from "@/lib/r2";
 import { mediaName } from "@/lib/slug";
 import { requireStaff } from "@/lib/admin/guard";
 import { formatIstDate } from "@/lib/admin/ist";
 import { deleteMedia, updateMedia } from "../../_actions/content";
 import { ActionForm } from "../../_components/ActionForm";
-import { Empty, PageHead, Pill } from "../../_components/ui";
+import { Denied, Empty, PageHead, Pill } from "../../_components/ui";
 import { Uploader } from "./Uploader";
 
 export const metadata = { title: "Media library", robots: { index: false, follow: false } };
 
 export default async function MediaPage() {
   const s = await requireStaff();
+  if (!usesBlog(s.role)) return <Denied what="the blog studio" />;
   const items = await db().select().from(schema.media).orderBy(desc(schema.media.createdAt)).limit(200);
   const ready = r2Configured();
   return (

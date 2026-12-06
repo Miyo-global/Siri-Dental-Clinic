@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { can } from "@/lib/permissions";
+import { can, usesBlog } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
 import { deleteCategory, saveCategory } from "../../_actions/content";
 import { ActionForm } from "../../_components/ActionForm";
-import { PageHead } from "../../_components/ui";
+import { Denied, PageHead } from "../../_components/ui";
 
 export const metadata = { title: "Categories", robots: { index: false, follow: false } };
 type Cat = typeof schema.categories.$inferSelect;
@@ -28,6 +28,7 @@ function Fields({ c }: { c?: Cat }) {
 
 export default async function Categories() {
   const s = await requireStaff();
+  if (!usesBlog(s.role)) return <Denied what="the blog studio" />;
   const manage = can(s.role, "taxonomy.manage");
   const rows = await db().select({ c: schema.categories, n: sql<number>`(select count(*)::int from posts where posts.category_id = ${schema.categories.id})` })
     .from(schema.categories).orderBy(schema.categories.sort, schema.categories.name);

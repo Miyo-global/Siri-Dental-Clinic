@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/admin/guard";
-import { PageHead } from "../../../../_components/ui";
+import { usesBlog } from "@/lib/permissions";
+import { Denied, PageHead } from "../../../../_components/ui";
 import { previewHtml } from "./load";
 
 export const metadata = { title: "Preview", robots: { index: false, follow: false } };
@@ -11,6 +12,7 @@ const H = 900;
 
 export default async function Preview({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireStaff();
+  if (!usesBlog(s.role)) return <Denied what="the blog studio" />;
   const { id } = await params;
   const doc = await previewHtml(s, id);
   if (!doc) notFound();

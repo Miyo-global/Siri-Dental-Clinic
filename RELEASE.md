@@ -18,7 +18,7 @@ The first PR (#3, clinic CRM and public site) was merged before the full Streaml
 - Sign in with email or a +91 mobile number. Forgot password sends a reset link by email. The session locks after 15 minutes without activity. Two-factor sign-in is out of scope and was removed.
 - Staff and roles: invite by email with phone and branches, change role, set a new password, deactivate. The `ADMIN_ALLOWED_EMAILS` variable is now optional: an invite is enough.
 - Overview by role: Owner sees every branch with a branch filter, conversion, median first reply and collections; Reception sees follow-ups, waiting replies, unpaid invoices and tasks; Doctors see their patients and plans.
-- Patients: directory with search and filters, CSV and XLSX export, Patient 360 (consent flags, branch, guardian for minors, insurance, duplicate merge, X-ray placeholder, alerts, treatment plan, clinical notes visible to clinicians only, invoices, messages, linked leads, timeline, tooth chart).
+- Patients: directory with search and filters, CSV and XLSX export, Patient 360 (consent flags, branch, guardian for minors, insurance, duplicate merge, X-rays, photos and scanned documents, alerts, treatment plan, clinical notes visible to clinicians only, invoices, messages, linked leads, timeline, tooth chart).
 - Leads: board and table, every source in the brief (website forms and booking widget with UTM, chatbot, WhatsApp, voice agent and phone, Google Business Profile, Google search, Instagram, Facebook, YouTube, Practo, Justdial, other listings, patient and doctor referrals, walk-ins, campaigns and camps). Repeat enquiries merge into the open lead. Convert to patient. Lead dashboard: source, stage, conversion, first-reply time and revenue by source. Follow-up date and consent per lead.
 - Inbox: one thread per lead or patient across WhatsApp, SMS, email and notes. Canned replies from templates. "Suggest a reply" drafts a rule-based answer that staff must read before sending; no patient data goes to an AI service.
 - Campaigns and templates: a campaign only reaches people with marketing consent and consent for that channel; everyone else is skipped and counted.
@@ -28,6 +28,7 @@ The first PR (#3, clinic CRM and public site) was merged before the full Streaml
 - Webhooks: signed outgoing endpoints with retries and a delivery log; incoming endpoints for WhatsApp, Meta lead ads, Razorpay, ElevenLabs and a generic signed feed. Payloads carry `api_version` and the `X-Siri-Version` header. Replay any delivery. A per-clinic catch hook for Zapier and Make. Each connector can be switched off.
 - Appointments: today's queue (waiting, in the chair, done, with waiting time), day list, week grid (click an empty cell to book), online requests to confirm, and a waitlist. Book by patient, lead or new caller with live free times per doctor; walk-ins go straight into the queue; check in, seat, finish, no-show, cancel with a reason, move to another time, notes and history. The database refuses two booked visits for the same doctor at the same time. Check-in registers a lead as a patient. Doctors book only into their own column; assistants only in their branches. Support and Marketing have no access. Patient 360 shows upcoming and past visits; Reception and Doctor home pages list today's visits; the Owner dashboard counts them. Events: `appointment.requested`, `booked`, `rescheduled`, `cancelled`, `checked_in`, `completed`, `no_show` (also sent to webhooks).
 - Connectors page (Practo and Justdial show "Awaiting vendor access"), Reports with CSV and Excel export, Clinic setup (doctors and their website flag, doctor leave, 15 branches and hours, treatment catalogue, invoice details), Audit log, My account (theme, language, notifications, password).
+- X-rays, photos and documents on Patient 360: JPG, PNG, WebP or PDF up to 4 MB (larger photos are shrunk in the browser first), with type, date taken, teeth (FDI) and a note. Files are stored in private R2 storage and served only through the CRM to Owner, Admin and Doctor (a doctor only for their own patients). Upload, view and delete are written to the audit log. Receptionists and Marketing see a note that the files are for clinicians only.
 - Light and dark mode (follows the device until a person picks one).
 
 **Public site (www.siridental.clinic)**
@@ -35,7 +36,6 @@ The first PR (#3, clinic CRM and public site) was merged before the full Streaml
 
 ## What says "Coming soon" on purpose
 
-- X-ray and photo uploads on Patient 360.
 - Google Business Profile connector.
 - Any WhatsApp, SMS or email send while that connector has no credentials (the message is saved and marked "not sent").
 
@@ -75,4 +75,9 @@ QA-TEST data on `main`: 14 patients (codes `QA-00001` to `QA-00014`), 20 leads, 
 
 ## Database
 
-Migrations `drizzle/0003_crm.sql`, `drizzle/0004_streamline.sql` and `drizzle/0005_appointments.sql` are applied to both Neon branches (`main` for production, `beta`). They only add tables, enum values and constraints (0005 adds `appointments`, `waitlist`, the `btree_gist` extension and the no-double-booking constraint). Apply migrations with `npm run db:migrate` only: the constraint lives in hand-written SQL, so `drizzle-kit push` would drop it. The treatment catalogue and placeholder doctors are seeded on `main`.
+Migrations `drizzle/0003_crm.sql` to `drizzle/0006_patient_files.sql` only add tables, enum values and constraints (0005 adds `appointments`, `waitlist`, the `btree_gist` extension and the no-double-booking constraint; 0006 adds `patient_files`). 0003 to 0005 are applied to both Neon branches (`main` for production, `beta`); 0006 is applied to `beta` and must be applied to `main` before this release deploys. Apply migrations with `npm run db:migrate` only: the constraint lives in hand-written SQL, so `drizzle-kit push` would drop it. The treatment catalogue and placeholder doctors are seeded on `main`.
+
+## Storage
+
+- Patient files go to `R2_PRIVATE_BUCKET`, or to `R2_BUCKET` when that is not set. Set `R2_PRIVATE_BUCKET` to a bucket with no public access before real patient files are uploaded.
+- Files pass through the server because the R2 bucket has no CORS rule, and Vercel caps a request at 4.5 MB. The same missing CORS rule means the blog studio media uploader (which uploads straight from the browser) fails until a CORS rule allowing `PUT` from `https://adm.siridental.clinic` is added to the bucket.

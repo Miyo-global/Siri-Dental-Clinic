@@ -12,6 +12,7 @@ import { act, formObj, UserError } from "@/lib/admin/guard";
 import { canSeePatient } from "@/lib/crm/scope";
 import type { StaffSession } from "@/lib/auth";
 import { can } from "@/lib/permissions";
+import { deletePrivate } from "@/lib/r2";
 
 const { patients, patientNotes, planItems, treatments, doctors } = schema;
 
@@ -212,6 +213,7 @@ export async function mergePatient(fd: FormData) {
     const move = { patientId: into.id };
     await db().update(planItems).set(move).where(eq(planItems.patientId, d.id));
     await db().update(patientNotes).set(move).where(eq(patientNotes.patientId, d.id));
+    await db().update(schema.patientFiles).set(move).where(eq(schema.patientFiles.patientId, d.id));
     await db().update(schema.invoices).set(move).where(eq(schema.invoices.patientId, d.id));
     await db().update(schema.messages).set(move).where(eq(schema.messages.patientId, d.id));
     await db().update(schema.leads).set(move).where(eq(schema.leads.patientId, d.id));
@@ -220,5 +222,18 @@ export async function mergePatient(fd: FormData) {
     await db().update(patients).set({ mergedInto: into.id, status: "inactive", updatedAt: new Date() }).where(eq(patients.id, d.id));
     await audit(s, "patient.merge", "patient", into.id, { from: d.id });
     return { id: into.id };
+  });
+}
+
+export async function deletePatientFile(fd: FormData) {
+  return act("patients.clinical", async (s) => {
+    const d = z.object({ id }).parse(formObj(fd));
+    const [f] = await db().select().from(schema.patientFiles).where(eq(schema.patientFiles.id, d.id));
+    if (!f) throw new UserError("That file was already deleted.");
+    await guardPatient(s, f.patientId);
+    await db().delete(schema.patientFiles).where(eq(schema.patientFiles.id, f.id));
+    await audit(s, "patient.file_delete", "patient", f.patientId, { fileId: f.id, kind: f.kind });
+    // The row is gone first, so a failed storage delete only leaves an orphan object, never a broken link.
+    try { await deletePrivate(f.r2Key); } catch (e) { console.error("[patient-files] delete object", f.r2Key, e); }
   });
 }

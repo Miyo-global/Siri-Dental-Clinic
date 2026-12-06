@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { canEditPost } from "@/lib/permissions";
+import { canEditPost, usesBlog } from "@/lib/permissions";
 import { stripHtml } from "@/lib/text";
 import { requireStaff } from "@/lib/admin/guard";
 import { diffWords } from "@/lib/admin/diff";
@@ -18,6 +18,7 @@ const blockText = (html: string) => stripHtml(html.replace(/<\/(p|h2|h3|li|block
 
 export default async function History({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ rev?: string }> }) {
   const s = await requireStaff();
+  if (!usesBlog(s.role)) return <Denied what="the blog studio" />;
   const id = Number((await params).id);
   const p = Number.isInteger(id) && id > 0 ? await loadPost(id) : null;
   if (!p) notFound();
