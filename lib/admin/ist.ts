@@ -16,11 +16,23 @@ export function utcToIstLocal(d: Date): string {
 
 export const istDayKey = (d: Date) => utcToIstLocal(d).slice(0, 10);
 
-const fmt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
-const fmtDate = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" });
-
-export const formatIst = (d: Date | string | null | undefined) => (d ? `${fmt.format(new Date(d))} IST` : "");
-export const formatIstDate = (d: Date | string | null | undefined) => (d ? fmtDate.format(new Date(d)) : "");
+// Built by hand, not with Intl: Node and Safari ship different ICU data, so Intl output differed
+// between server and browser and broke hydration in client components.
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function ist(d: Date | string) {
+  const t = new Date(new Date(d).getTime() + IST_OFFSET_MS);
+  return { day: t.getUTCDate(), mon: MONTHS[t.getUTCMonth()], year: t.getUTCFullYear(), h: t.getUTCHours(), m: t.getUTCMinutes() };
+}
+export const formatIstDate = (d: Date | string | null | undefined) => {
+  if (!d) return "";
+  const x = ist(d);
+  return `${x.day} ${x.mon} ${x.year}`;
+};
+export const formatIst = (d: Date | string | null | undefined) => {
+  if (!d) return "";
+  const x = ist(d);
+  return `${x.day} ${x.mon} ${x.year}, ${x.h % 12 || 12}:${String(x.m).padStart(2, "0")} ${x.h < 12 ? "am" : "pm"} IST`;
+};
 
 export function monthGrid(ym: string): { key: string; inMonth: boolean }[] {
   const [y, m] = ym.split("-").map(Number);
