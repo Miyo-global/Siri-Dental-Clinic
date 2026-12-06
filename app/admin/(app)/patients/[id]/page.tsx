@@ -35,7 +35,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
   if (!can(s.role, "patients.view")) return <Denied what="patient records" />;
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id < 1) notFound();
-  if (!(await canSeePatient(s, id))) return <Denied what="this patient. It belongs to another doctor or branch" />;
+  if (!(await canSeePatient(s, id))) notFound(); // also hides whether a record outside your scope exists
   await audit(s, "patient.view", "patient", id);
   const { patients, doctors, planItems, patientNotes, invoices, messages, leads, treatments, user } = schema;
 

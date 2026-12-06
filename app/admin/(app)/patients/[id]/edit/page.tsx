@@ -18,7 +18,7 @@ export default async function EditPatientPage({ params }: { params: Promise<{ id
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id < 1) notFound();
   const { patients, doctors } = schema;
-  if (!(await canSeePatient(s, id))) return <Denied what="this patient" />;
+  if (!(await canSeePatient(s, id))) notFound();
   const [p] = await db().select().from(patients).where(eq(patients.id, id));
   if (!p) notFound();
   const docs = await db().select({ id: doctors.id, name: doctors.name }).from(doctors)
