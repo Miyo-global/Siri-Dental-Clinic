@@ -65,8 +65,9 @@ function makeAuth() {
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }) => {
         // Sends only when an email provider is configured. Without one, the owner resets the password from Staff.
-        await sendOutbound({ channel: "email", to: user.email, subject: "Reset your Siri Dental password",
+        const r = await sendOutbound({ channel: "email", to: user.email, subject: "Reset your Siri Dental password",
           body: `Someone asked to reset the password for ${user.email}. Open this link within 30 minutes to choose a new one: ${url}\n\nIf this was not you, ignore this email.` });
+        console.info(`password reset email: ${r.status}${r.error ? ` (${r.error})` : ""}`);
       },
     },
     session: { expiresIn: 60 * 60 * 12, updateAge: 60 * 60, cookieCache: { enabled: false } },
