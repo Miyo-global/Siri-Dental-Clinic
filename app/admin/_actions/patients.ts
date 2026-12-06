@@ -210,16 +210,25 @@ export async function mergePatient(fd: FormData) {
     if (!into) throw new UserError(`No patient with code ${d.intoCode}.`, "intoCode");
     if (into.id === d.id) throw new UserError("Pick a different record to keep.", "intoCode");
     if (into.mergedInto) throw new UserError("That record was itself merged. Use the record it points to.");
+    const [from] = await db().select({ id: patients.id, mergedInto: patients.mergedInto }).from(patients).where(eq(patients.id, d.id));
+    if (!from) throw new UserError("That patient no longer exists.");
+    if (from.mergedInto) throw new UserError("This record was already merged.");
     const move = { patientId: into.id };
-    await db().update(planItems).set(move).where(eq(planItems.patientId, d.id));
-    await db().update(patientNotes).set(move).where(eq(patientNotes.patientId, d.id));
-    await db().update(schema.patientFiles).set(move).where(eq(schema.patientFiles.patientId, d.id));
-    await db().update(schema.invoices).set(move).where(eq(schema.invoices.patientId, d.id));
-    await db().update(schema.messages).set(move).where(eq(schema.messages.patientId, d.id));
-    await db().update(schema.leads).set(move).where(eq(schema.leads.patientId, d.id));
-    await db().update(schema.appointments).set(move).where(eq(schema.appointments.patientId, d.id));
-    await db().update(schema.waitlist).set(move).where(eq(schema.waitlist.patientId, d.id));
-    await db().update(patients).set({ mergedInto: into.id, status: "inactive", updatedAt: new Date() }).where(eq(patients.id, d.id));
+    // One atomic batch: a failure half way would split a patient's history across two records.
+    await db().batch([
+      db().update(planItems).set(move).where(eq(planItems.patientId, d.id)),
+      db().update(patientNotes).set(move).where(eq(patientNotes.patientId, d.id)),
+      db().update(schema.patientFiles).set(move).where(eq(schema.patientFiles.patientId, d.id)),
+      db().update(schema.invoices).set(move).where(eq(schema.invoices.patientId, d.id)),
+      db().update(schema.messages).set(move).where(eq(schema.messages.patientId, d.id)),
+      db().update(schema.leads).set(move).where(eq(schema.leads.patientId, d.id)),
+      db().update(schema.appointments).set(move).where(eq(schema.appointments.patientId, d.id)),
+      db().update(schema.waitlist).set(move).where(eq(schema.waitlist.patientId, d.id)),
+      // Records merged into this one earlier now point straight at the survivor, and dependants follow their guardian.
+      db().update(patients).set({ mergedInto: into.id }).where(eq(patients.mergedInto, d.id)),
+      db().update(patients).set({ guardianId: into.id }).where(eq(patients.guardianId, d.id)),
+      db().update(patients).set({ mergedInto: into.id, status: "inactive", updatedAt: new Date() }).where(eq(patients.id, d.id)),
+    ]);
     await audit(s, "patient.merge", "patient", into.id, { from: d.id });
     return { id: into.id };
   });
