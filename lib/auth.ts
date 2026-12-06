@@ -12,6 +12,14 @@ import type { Role } from "./permissions";
 export const allowedEmails = () =>
   (process.env.ADMIN_ALLOWED_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
 
+/**
+ * One-click demo sign-in. Set DEMO_LOGINS to {"role":["email","password"],...} (scripts/seed-qa.ts prints it).
+ * Passwords stay on the server; only role names reach the login page. Remove the env var to switch it off.
+ */
+export function demoLogins(): Record<string, [string, string]> {
+  try { return JSON.parse(process.env.DEMO_LOGINS || "{}"); } catch { return {}; }
+}
+
 /** A new account may be created for the first user, an invited email or an env-listed email. */
 export async function mayCreateAccount(email: string): Promise<boolean> {
   const e = email.toLowerCase();

@@ -1,12 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import { signInStaff } from "../../_actions/auth";
+import { signInDemo, signInStaff } from "../../_actions/auth";
 
-export function LoginForm() {
+export function LoginForm({ demo }: { demo: { role: string; label: string }[] }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  async function quick(role: string) {
+    setBusy(true); setError("");
+    try {
+      const r = await signInDemo(role);
+      if (r.ok) window.location.assign("/admin");
+      else setError(r.error);
+    } catch {
+      setError(navigator.onLine ? "Sign in failed. Please try again." : "You are offline.");
+    } finally { setBusy(false); }
+  }
   return (
+    <>
+    {demo.length > 0 && (
+      <section className="stack demo-login" aria-labelledby="demo-h">
+        <p id="demo-h" className="meta">Demo accounts: sign in with one click.</p>
+        <div className="demo-grid">
+          {demo.map((d) => <button key={d.role} type="button" className="btn" disabled={busy} onClick={() => void quick(d.role)}>{d.label}</button>)}
+        </div>
+        <p className="meta">Or sign in with your own account:</p>
+      </section>
+    )}
     <form
       className="stack"
       onSubmit={async (e) => {
@@ -29,5 +49,6 @@ export function LoginForm() {
       <button className="btn primary block" disabled={busy}>{busy ? "Signing in" : "Sign in"}</button>
       <p className="hint"><a href="/admin/forgot">Forgot password?</a> · First time here? <a href="/admin/setup">Set up your account</a></p>
     </form>
+    </>
   );
 }

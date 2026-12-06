@@ -6,7 +6,7 @@ import { z } from "zod";
 import { hashPassword } from "better-auth/crypto";
 import { db, schema } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { auth } from "@/lib/auth";
+import { auth, demoLogins } from "@/lib/auth";
 import { rateLimit } from "@/lib/ratelimit";
 import { act, formObj, UserError, type Result } from "@/lib/admin/guard";
 import { normalizePhone } from "@/lib/crm/format";
@@ -42,6 +42,18 @@ export async function signInStaff(fd: FormData): Promise<Result> {
     if (status === "FORBIDDEN") return { ok: false, error: "This account is switched off. Ask the clinic owner." };
     if (status === "TOO_MANY_REQUESTS") return { ok: false, error: "Too many attempts. Please wait a minute." };
     return { ok: false, error: GENERIC };
+  }
+}
+
+export async function signInDemo(role: string): Promise<Result> {
+  const d = demoLogins()[role];
+  if (!d) return { ok: false, error: "Demo sign-in is switched off." };
+  try {
+    await auth().api.signInEmail({ body: { email: d[0], password: d[1] }, headers: await headers() });
+    return { ok: true };
+  } catch (e) {
+    const status = (e as { status?: string })?.status;
+    return { ok: false, error: status === "TOO_MANY_REQUESTS" ? "Too many sign-ins. Please wait a minute." : "Demo sign-in failed. Please try again." };
   }
 }
 
