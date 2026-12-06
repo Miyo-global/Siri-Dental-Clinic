@@ -474,3 +474,5 @@ body:has(.adm[data-theme="dark"]) { background: #0B1210; }
 .adm .pf-doc { display: grid; place-items: center; width: 64px; height: 80px; border-radius: 8px; background: var(--hover); color: var(--t2); font-weight: 700; font-size: 13px; letter-spacing: .04em; }
 .adm .pf-preview { width: 120px; height: 90px; object-fit: contain; border-radius: 8px; background: #0b1110; }
 .adm .pf-note { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.adm .demo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 8px; }
+.adm .demo-login { padding-bottom: 12px; border-bottom: 1px solid var(--line, rgba(127,127,127,.25)); }
