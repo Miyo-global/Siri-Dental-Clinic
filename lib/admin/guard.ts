@@ -41,7 +41,9 @@ export async function act<T extends object = object>(
     if (e instanceof PermissionError) return { ok: false, error: "You do not have permission to do that." };
     if (e instanceof z.ZodError) {
       const key = e.issues[0]?.path[0];
-      return { ok: false, error: e.issues[0]?.message || "Please check the form.", ...(typeof key === "string" ? { field: key } : {}) };
+      // Zod's built-in messages ("Invalid input: expected number...") are not for people; our own ones are.
+      const msg = e.issues[0]?.message;
+      return { ok: false, error: msg && !/^Invalid (input|option)|^Too (small|big)|^Expected /.test(msg) ? msg : "Please check the form and try again.", ...(typeof key === "string" ? { field: key } : {}) };
     }
     if (e instanceof UserError) return { ok: false, error: e.message, ...(e.field ? { field: e.field } : {}) };
     if (pgCode(e) === "23505") return { ok: false, error: "That slug or name is already in use." };

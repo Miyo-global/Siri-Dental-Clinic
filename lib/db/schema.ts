@@ -339,6 +339,23 @@ export const patientNotes = pgTable("patient_notes", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("patient_notes_patient_idx").on(t.patientId)]);
 
+/** X-rays, photos and scanned documents. Files live in R2 under a private key; staff open them through /api/admin/patient-files. */
+export const patientFiles = pgTable("patient_files", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull().default("xray"),
+  r2Key: text("r2_key").notNull().unique(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  width: integer("width"),
+  height: integer("height"),
+  takenOn: text("taken_on"),
+  teeth: text("teeth"),
+  note: text("note"),
+  uploadedBy: text("uploaded_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("patient_files_patient_idx").on(t.patientId)]);
+
 export const planItems = pgTable("plan_items", {
   id: serial("id").primaryKey(),
   patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),

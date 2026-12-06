@@ -94,7 +94,7 @@ export function InvoiceEditor({ initial, patients, treatments }: { initial: Edit
                         {GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}
                       </select>
                     </td>
-                    <td className="num">{line ? rupees(line.total) : <span className="meta">Check line</span>}</td>
+                    <td className="num">{line ? rupees(line.total) : <span className="meta">{r.description || r.unit ? "Check line" : "—"}</span>}</td>
                     <td><button type="button" className="btn ghost sm" aria-label={`Remove line ${i + 1}`} disabled={rows.length === 1} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>Remove</button></td>
                   </tr>
                 );

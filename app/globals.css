@@ -219,7 +219,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;
 @media (max-width:700px){.mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:55;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(238,244,242,.94);backdrop-filter:blur(12px);box-shadow:0 -1px 0 rgba(14,59,58,.12)}.mbar .btn{flex:1;min-height:48px}body.has-mbar footer{padding-bottom:96px}}
 .beta-ribbon{position:fixed;right:-44px;top:18px;z-index:90;transform:rotate(45deg);background:var(--deep);color:#fff;font:500 11px/1 var(--mono);letter-spacing:.2em;padding:8px 48px;pointer-events:none}
 .fb-btn{position:fixed;left:16px;bottom:16px;z-index:91}
-@media (max-width:700px){.fb-btn{bottom:auto;top:40%;left:0;border-radius:0 12px 12px 0}}
+@media (max-width:700px){.fb-btn{bottom:auto;top:40%;left:0;writing-mode:vertical-rl;transform:rotate(180deg);padding:14px 6px;min-height:0;font-size:13px;border-radius:12px 0 0 12px}}
 .fb-panel{position:fixed;left:16px;bottom:76px;z-index:91;width:min(360px,calc(100vw - 32px));background:var(--panel);border-radius:var(--r);padding:20px;border:1px solid rgba(127,169,162,.5);box-shadow:0 20px 50px -20px rgba(14,59,58,.4)}
 .fb-panel textarea,.fb-panel input{width:100%;border-radius:10px;border:1.5px solid rgba(127,169,162,.6);padding:10px 12px;font:400 15px var(--body);margin-top:8px;background:#fff}
 .fb-panel label{font-weight:600;font-size:14px;display:block;margin-top:10px}

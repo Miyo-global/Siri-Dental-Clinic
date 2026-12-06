@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
@@ -29,3 +29,21 @@ export async function deleteObject(key: string) {
 }
 
 export const publicUrl = (key: string) => `${(process.env.R2_PUBLIC_URL || "").replace(/\/$/, "")}/${key}`;
+
+/**
+ * Patient files (X-rays, photos, scans) are private: they go to R2_PRIVATE_BUCKET when set, else R2_BUCKET under
+ * a random key, and are only ever read back through the signed-in /api/admin/patient-files route, never a public URL.
+ * ponytail: with no R2_PRIVATE_BUCKET the public media domain could serve a leaked key; set a private bucket for production.
+ */
+const privateBucket = () => process.env.R2_PRIVATE_BUCKET || process.env.R2_BUCKET!;
+
+export async function putPrivate(key: string, body: Uint8Array, mime: string) {
+  await client().send(new PutObjectCommand({ Bucket: privateBucket(), Key: key, Body: body, ContentType: mime }));
+}
+
+export async function getPrivate(key: string) {
+  const r = await client().send(new GetObjectCommand({ Bucket: privateBucket(), Key: key }));
+  return r.Body!.transformToWebStream();
+}
+
+export const deletePrivate = (key: string) => client().send(new DeleteObjectCommand({ Bucket: privateBucket(), Key: key }));

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { fillTemplate } from "@/lib/crm/consent";
 import { asc, eq, inArray, or, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { can } from "@/lib/permissions";
@@ -111,7 +112,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                 </div>
               )}
               <ReplyForm kind={open.kind} id={open.id} hasPhone={!!open.phone} hasEmail={!!open.email}
-                canned={canned.map((t) => ({ id: t.id, name: t.name, body: t.body.replaceAll("{name}", open.name.replace(/^QA-TEST\s+/i, "").split(" ")[0]) }))}
+                canned={canned.map((t) => ({ id: t.id, name: t.name, body: fillTemplate(t.body, open.name.replace(/^QA-TEST\s+/i, "")) }))}
                 draft={draftReply([...open.thread].reverse().find(({ m }) => m.direction === "in")?.m.body, open.name)} />
             </>
           )}

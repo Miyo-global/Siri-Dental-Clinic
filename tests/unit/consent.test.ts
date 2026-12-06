@@ -14,5 +14,6 @@ describe("campaign consent", () => {
   it("fills the first name", () => {
     expect(fillTemplate("Hi {name}, see you soon", "QA-TEST Priya Sharma")).toBe("Hi QA-TEST, see you soon");
     expect(fillTemplate("Hi {name}", "Ravi")).toBe("Hi Ravi");
+    expect(fillTemplate("Hi {{name}} and {{ name }}", "Ravi Kumar")).toBe("Hi Ravi and Ravi");
   });
 });

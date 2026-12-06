@@ -1,6 +1,10 @@
 .items select, .items input { width: 100%; min-width: 0; }
 .items td:nth-child(1) { min-width: 160px; }
 .items td:nth-child(2) { min-width: 220px; }
+.items td:nth-child(3) { min-width: 64px; }
+.items td:nth-child(4), .items td:nth-child(5) { min-width: 96px; }
+.items td:nth-child(6) { min-width: 84px; }
+.items td:nth-child(7) { min-width: 96px; white-space: nowrap; }
 .n { text-align: right; font-variant-numeric: tabular-nums; max-width: 120px; }
 
 .doc { display: grid; gap: 24px; }

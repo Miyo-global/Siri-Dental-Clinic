@@ -1,9 +1,9 @@
 import { db, schema } from "@/lib/db";
-import { can } from "@/lib/permissions";
+import { can, usesBlog } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
 import { deleteAuthor, saveAuthor } from "../../_actions/content";
 import { ActionForm } from "../../_components/ActionForm";
-import { Empty, PageHead, Pill } from "../../_components/ui";
+import { Denied, Empty, PageHead, Pill } from "../../_components/ui";
 
 export const metadata = { title: "Authors", robots: { index: false, follow: false } };
 type A = typeof schema.authors.$inferSelect;
@@ -28,6 +28,7 @@ function Fields({ a }: { a?: A }) {
 
 export default async function Authors() {
   const s = await requireStaff();
+  if (!usesBlog(s.role)) return <Denied what="the blog studio" />;
   const manage = can(s.role, "authors.manage");
   const rows = await db().select().from(schema.authors).orderBy(schema.authors.name);
   return (

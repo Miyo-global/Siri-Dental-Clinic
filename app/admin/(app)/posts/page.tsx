@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { and, desc, eq, ilike, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { can } from "@/lib/permissions";
+import { can, usesBlog } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
 import { formatIst } from "@/lib/admin/ist";
 import { bulkPosts } from "../../_actions/posts";
 import { deleteView, saveView } from "../../_actions/admin";
 import { ActionForm } from "../../_components/ActionForm";
-import { Empty, PageHead, STATUS, StatusBadge } from "../../_components/ui";
+import { Denied, Empty, PageHead, STATUS, StatusBadge } from "../../_components/ui";
 
 export const metadata = { title: "All posts", robots: { index: false, follow: false } };
 
@@ -17,6 +17,7 @@ type SP = { q?: string; status?: string; category?: string; author?: string; pag
 
 export default async function PostsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const s = await requireStaff();
+  if (!usesBlog(s.role)) return <Denied what="the blog studio" />;
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const conds: SQL[] = [];

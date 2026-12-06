@@ -2,15 +2,17 @@ import Link from "next/link";
 import { and, gte, inArray, lt, or, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireStaff } from "@/lib/admin/guard";
+import { usesBlog } from "@/lib/permissions";
 import { istDayKey, istMonthRange, monthGrid, shiftMonth, utcToIstLocal } from "@/lib/admin/ist";
-import { PageHead, STATUS } from "../../_components/ui";
+import { Denied, PageHead, STATUS } from "../../_components/ui";
 
 export const metadata = { title: "Editorial calendar", robots: { index: false, follow: false } };
 const { posts } = schema;
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export default async function Calendar({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
-  await requireStaff();
+  const s = await requireStaff();
+  if (!usesBlog(s.role)) return <Denied what="the blog studio" />;
   const raw = (await searchParams).m;
   const ym = raw && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : utcToIstLocal(new Date()).slice(0, 7);
   const { from, to } = istMonthRange(ym);

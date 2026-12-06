@@ -20,7 +20,8 @@ export default async function AdminRootLayout({ children }: { children: React.Re
   const saved = (await cookies()).get("adm-theme")?.value;
   const theme = saved === "dark" || saved === "light" ? saved : undefined;
   return (
-    <div className={`adm ${crm.variable}`} data-theme={theme}>
+    // The boot script may add data-theme before React hydrates; that difference is expected.
+    <div className={`adm ${crm.variable}`} data-theme={theme} suppressHydrationWarning>
       {!theme && <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />}
       {children}
       <Toaster />

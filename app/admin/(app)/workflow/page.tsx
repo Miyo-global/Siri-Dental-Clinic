@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { desc, inArray } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { can, canEditPost } from "@/lib/permissions";
+import { can, canEditPost, usesBlog } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
 import { formatIst } from "@/lib/admin/ist";
 import { moveToDraft, publishPost, submitForReview, unpublishPost, unschedulePost } from "../../_actions/posts";
 import { ActionForm } from "../../_components/ActionForm";
-import { PageHead, STATUS } from "../../_components/ui";
+import { Denied, PageHead, STATUS } from "../../_components/ui";
 
 export const metadata = { title: "Workflow", robots: { index: false, follow: false } };
 
@@ -24,6 +24,7 @@ function Btn({ action, id, label, success, confirm }: { action: (fd: FormData) =
 
 export default async function Workflow() {
   const s = await requireStaff();
+  if (!usesBlog(s.role)) return <Denied what="the blog studio" />;
   const rows = await db().select({ id: posts.id, title: posts.title, status: posts.status, createdBy: posts.createdBy, updatedAt: posts.updatedAt, scheduledFor: posts.scheduledFor })
     .from(posts).where(inArray(posts.status, [...COLS])).orderBy(desc(posts.updatedAt)).limit(300);
   const pub = can(s.role, "post.publish");
