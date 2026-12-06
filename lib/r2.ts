@@ -31,11 +31,16 @@ export async function deleteObject(key: string) {
 export const publicUrl = (key: string) => `${(process.env.R2_PUBLIC_URL || "").replace(/\/$/, "")}/${key}`;
 
 /**
- * Patient files (X-rays, photos, scans) are private: they go to R2_PRIVATE_BUCKET when set, else R2_BUCKET under
- * a random key, and are only ever read back through the signed-in /api/admin/patient-files route, never a public URL.
- * ponytail: with no R2_PRIVATE_BUCKET the public media domain could serve a leaked key; set a private bucket for production.
+ * Patient files (X-rays, photos, scans) live only in R2_PRIVATE_BUCKET (no public URL, no custom domain) and are
+ * read back through the signed-in /api/admin/patient-files route. Outside production, R2_BUCKET is a fallback for
+ * local testing; in production a missing private bucket refuses the upload rather than store PHI in a public bucket.
  */
-const privateBucket = () => process.env.R2_PRIVATE_BUCKET || process.env.R2_BUCKET!;
+function privateBucket(): string {
+  const b = process.env.R2_PRIVATE_BUCKET;
+  if (b) return b;
+  if (process.env.VERCEL_ENV === "production") throw new Error("R2_PRIVATE_BUCKET is not set; patient files are refused.");
+  return process.env.R2_BUCKET!;
+}
 
 export async function putPrivate(key: string, body: Uint8Array, mime: string) {
   await client().send(new PutObjectCommand({ Bucket: privateBucket(), Key: key, Body: body, ContentType: mime }));

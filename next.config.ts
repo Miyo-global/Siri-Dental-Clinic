@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const r2Hosts = ["pub-4e18e8c56be94477b7a62134d92afad8.r2.dev", "pub-9e41fc23b33b4b4dbfbc74f848b5bf52.r2.dev", "pub-e714bcec83bb4e4989ba749e9ba4d3c2.r2.dev", "media.siridental.clinic"];
+const r2Hosts = ["pub-4e18e8c56be94477b7a62134d92afad8.r2.dev", "media.siridental.clinic"];
 
 const csp = [
   "default-src 'self'",
