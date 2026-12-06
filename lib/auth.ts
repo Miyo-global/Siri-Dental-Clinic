@@ -3,6 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
+import { cache } from "react";
 import { and, eq, sql } from "drizzle-orm";
 import { sendOutbound } from "./crm/channels";
 import { db, schema } from "./db";
@@ -112,10 +113,11 @@ export function auth() {
 
 export type StaffSession = { userId: string; email: string; name: string; role: Role; branchIds: number[] };
 
-export async function getStaff(): Promise<StaffSession | null> {
+/** Cached per request: the layout and the page both ask, but the session is read once. */
+export const getStaff = cache(async (): Promise<StaffSession | null> => {
   const s = await auth().api.getSession({ headers: await headers() });
   if (!s) return null;
   const u = s.user as typeof s.user & { role?: Role; active?: boolean; branchIds?: number[] };
   if (u.active === false) return null;
   return { userId: u.id, email: u.email, name: u.name, role: (u.role as Role) || "writer", branchIds: Array.isArray(u.branchIds) ? u.branchIds : [] };
-}
+});
