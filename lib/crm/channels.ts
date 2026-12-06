@@ -27,9 +27,31 @@ async function whatsapp(to: string, body: string): Promise<SendResult> {
   return { status: "sent", externalId: (r.json.messages as { id?: string }[] | undefined)?.[0]?.id };
 }
 
+/** True when outbound email can be sent: ZeptoMail (ZEPTOMAIL_API_TOKEN + EMAIL_FROM_ADDRESS) or a Resend-compatible API. */
+export function emailConfigured(): boolean {
+  return (!!process.env.ZEPTOMAIL_API_TOKEN && !!process.env.EMAIL_FROM_ADDRESS) || (!!process.env.EMAIL_PROVIDER_API_KEY && !!process.env.EMAIL_FROM);
+}
+
+async function zeptomail(token: string, to: string, subject: string, body: string): Promise<SendResult> {
+  // India data-centre accounts use https://api.zeptomail.in/v1.1/email.
+  const url = process.env.ZEPTOMAIL_API_URL || "https://api.zeptomail.in/v1.1/email";
+  const r = await post(url, { authorization: `Zoho-enczapikey ${token.replace(/^Zoho-enczapikey\s+/i, "")}`, accept: "application/json" }, {
+    from: { address: process.env.EMAIL_FROM_ADDRESS, name: process.env.EMAIL_FROM_NAME || "Siri Dental Clinic" },
+    to: [{ email_address: { address: to } }], subject, textbody: body,
+  });
+  if (!r.ok) {
+    const detail = (r.json.error as { details?: { message?: string }[]; message?: string } | undefined);
+    const msg = detail?.details?.[0]?.message ?? detail?.message;
+    return { status: "failed", error: `ZeptoMail answered ${r.status}${msg ? `: ${String(msg).slice(0, 200)}` : ""}` };
+  }
+  return { status: "sent", externalId: typeof r.json.request_id === "string" ? r.json.request_id : undefined };
+}
+
 async function email(to: string, subject: string, body: string): Promise<SendResult> {
+  const zepto = process.env.ZEPTOMAIL_API_TOKEN;
+  if (zepto && process.env.EMAIL_FROM_ADDRESS) return zeptomail(zepto, to, subject, body);
   const key = process.env.EMAIL_PROVIDER_API_KEY, from = process.env.EMAIL_FROM;
-  if (!key || !from) return skipped("Email is not connected. Set EMAIL_PROVIDER_API_KEY and EMAIL_FROM.");
+  if (!key || !from) return skipped("Email is not connected. Set ZEPTOMAIL_API_TOKEN and EMAIL_FROM_ADDRESS.");
   // Resend-compatible HTTP API (POST /emails). Override the base with EMAIL_PROVIDER_URL for a compatible provider.
   const base = (process.env.EMAIL_PROVIDER_URL || "https://api.resend.com").replace(/\/$/, "");
   const r = await post(`${base}/emails`, { authorization: `Bearer ${key}` }, { from, to: [to], subject, text: body });

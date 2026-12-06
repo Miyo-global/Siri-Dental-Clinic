@@ -1,6 +1,7 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
+import { emailConfigured } from "@/lib/crm/channels";
 import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { hashPassword } from "better-auth/crypto";
@@ -61,7 +62,7 @@ export async function signInDemo(role: string): Promise<Result> {
 
 export async function requestReset(fd: FormData): Promise<Result<{ emailOn: boolean }>> {
   const identifier = String(fd.get("identifier") || "").trim();
-  const emailOn = !!process.env.EMAIL_PROVIDER_API_KEY && !!process.env.EMAIL_FROM;
+  const emailOn = emailConfigured();
   if (!identifier) return { ok: false, error: "Enter your email or mobile." };
   if (!(await rateLimit(`reset:${await ip()}`, 5, 900))) return { ok: false, error: "Too many attempts. Please wait fifteen minutes." };
   const email = await resolveEmail(identifier);

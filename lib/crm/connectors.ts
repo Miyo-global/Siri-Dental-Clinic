@@ -43,9 +43,9 @@ export const CONNECTORS: Connector[] = [
   },
   {
     id: "email", name: "Email", kind: "env",
-    does: "Sends email from automations and the inbox through a Resend-compatible provider.",
-    sources: [], env: ["EMAIL_PROVIDER_API_KEY", "EMAIL_FROM"],
-    docs: "EMAIL_FROM must be an address on a domain you verified with the provider.",
+    does: "Sends email (password resets, automations, the inbox, campaigns) through ZeptoMail.",
+    sources: [], env: ["ZEPTOMAIL_API_TOKEN", "EMAIL_FROM_ADDRESS"],
+    docs: "ZeptoMail → Mail Agent → SMTP & API info → Send mail token. EMAIL_FROM_ADDRESS must be on a domain verified in ZeptoMail. Optional: EMAIL_FROM_NAME, ZEPTOMAIL_API_URL (defaults to the India endpoint).",
   },
   {
     id: "google_business", name: "Google Business Profile", kind: "soon",
