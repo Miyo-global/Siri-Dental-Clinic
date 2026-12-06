@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
@@ -182,7 +182,7 @@ export async function updatePatientExtras(fd: FormData) {
     await guardPatient(s, d.id);
     let guardianId: number | null = null;
     if (d.guardianCode) {
-      const [g] = await db().select({ id: patients.id }).from(patients).where(eq(patients.code, d.guardianCode));
+      const [g] = await db().select({ id: patients.id }).from(patients).where(and(eq(patients.code, d.guardianCode), isNull(patients.mergedInto)));
       if (!g) throw new UserError(`No patient with code ${d.guardianCode}.`, "guardianCode");
       if (g.id === d.id) throw new UserError("A patient cannot be their own guardian.", "guardianCode");
       guardianId = g.id;
