@@ -13,10 +13,19 @@ export const allowedEmails = () =>
   (process.env.ADMIN_ALLOWED_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
 
 /**
- * One-click demo sign-in. Set DEMO_LOGINS to {"role":["email","password"],...} (scripts/seed-qa.ts prints it).
- * Passwords stay on the server; only role names reach the login page. Remove the env var to switch it off.
+ * One-click demo sign-in for local and preview testing. Set DEMO_LOGINS to {"role":["email","password"],...}
+ * (scripts/seed-qa.ts prints it). Passwords stay on the server; only role names reach the login page.
+ * Hard off on Vercel production and on any siridental.clinic host, whatever the env var says:
+ * on a live CRM it would let anyone on the internet sign in as the owner.
  */
-export function demoLogins(): Record<string, [string, string]> {
+export function demoLoginsAllowed(host: string | null | undefined): boolean {
+  if (process.env.VERCEL_ENV === "production") return false;
+  const h = (host || "").toLowerCase().split(":")[0];
+  return !!h && !h.endsWith("siridental.clinic");
+}
+
+export async function demoLogins(): Promise<Record<string, [string, string]>> {
+  if (!demoLoginsAllowed((await headers()).get("host"))) return {};
   try { return JSON.parse(process.env.DEMO_LOGINS || "{}"); } catch { return {}; }
 }
 

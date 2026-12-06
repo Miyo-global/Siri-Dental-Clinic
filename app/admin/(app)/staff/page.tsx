@@ -1,6 +1,6 @@
 import { asc, like } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { can, ROLES, ROLE_LABEL, type Action } from "@/lib/permissions";
+import { can, canAssign, canManage, ROLES, ROLE_LABEL, type Action, type Role } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
 import { formatIstDate } from "@/lib/admin/ist";
 import { inviteUser, revokeInvite, setUserAccess, setUserActive, setUserRole } from "../../_actions/admin";
@@ -20,8 +20,8 @@ const MATRIX_ROWS: [Action, string][] = [
   ["audit.view", "Audit log"],
 ];
 
-const RoleSelect = ({ v }: { v?: string }) => (
-  <select name="role" defaultValue={v || "receptionist"} aria-label="Role">{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
+const RoleSelect = ({ v, actor }: { v?: string; actor: Role }) => (
+  <select name="role" defaultValue={v || "receptionist"} aria-label="Role">{ROLES.filter((r) => canAssign(actor, r)).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
 );
 
 function BranchPicker({ br, sel = [] }: { br: { id: number; name: string }[]; sel?: number[] }) {
@@ -44,7 +44,7 @@ export default async function StaffPage() {
   const branchName = new Map(br.map((b) => [b.id, b.name]));
   return (
     <>
-      <PageHead eyebrow="Admin" title="Staff and roles" sub="Who can sign in, their role, mobile and branches. No branch ticked means every branch." />
+      <PageHead eyebrow="Admin" title="Staff and roles" sub="One owner (super admin), any number of admins, then staff. You can only change people below your own role. No branch ticked means every branch." />
 
       <section className="card">
         <h2>Staff</h2>
@@ -57,13 +57,14 @@ export default async function StaffPage() {
                   <td><strong>{u.name}</strong><div className="meta">{u.email} · since {formatIstDate(u.createdAt)}</div>
                     <div className="meta">{u.branchIds.length ? u.branchIds.map((id) => branchName.get(id)).filter(Boolean).join(", ") : "All branches"}</div></td>
                   <td>
-                    {u.id === s.userId ? <span>{ROLE_LABEL[u.role]} (you)</span> : (
+                    {u.id === s.userId || !canManage(s.role, u.role) ? <span>{ROLE_LABEL[u.role]}{u.id === s.userId ? " (you)" : ""}</span> : (
                       <ActionForm action={setUserRole} success="Role updated." className="inline">
-                        <input type="hidden" name="id" value={u.id} /><RoleSelect v={u.role} /><button className="btn sm">Set</button>
+                        <input type="hidden" name="id" value={u.id} /><RoleSelect v={u.role} actor={s.role} /><button className="btn sm">Set</button>
                       </ActionForm>
                     )}
                   </td>
                   <td>
+                    {u.id !== s.userId && !canManage(s.role, u.role) ? <span className="meta">{u.phone ?? "No mobile"}</span> : (
                     <ActionForm action={setUserAccess} success="Saved." className="inline">
                       <input type="hidden" name="id" value={u.id} />
                       <label className="sr-only" htmlFor={`ph-${u.id}`}>Mobile</label>
@@ -71,9 +72,10 @@ export default async function StaffPage() {
                       <BranchPicker br={br} sel={u.branchIds} />
                       <button className="btn sm">Save</button>
                     </ActionForm>
+                    )}
                   </td>
                   <td>
-                    {u.id === s.userId ? <Pill tone="success" icon="●">Active</Pill> : (
+                    {u.id === s.userId || !canManage(s.role, u.role) ? (u.active ? <Pill tone="success" icon="●">Active</Pill> : <Pill tone="neutral" icon="○">Deactivated</Pill>) : (
                       <div className="stack-sm">
                         <ActionForm action={setUserActive} success={u.active ? "Access removed." : "Access restored."} confirm={u.active ? `Deactivate ${u.name}? They will be signed out now.` : undefined} className="inline">
                           <input type="hidden" name="id" value={u.id} /><input type="hidden" name="active" value={u.active ? "0" : "1"} />
@@ -105,7 +107,7 @@ export default async function StaffPage() {
           <ActionForm action={inviteUser} success="Invite saved. Share the setup link." reset>
             <label className="field"><span>Email</span><input name="email" type="email" required /></label>
             <label className="field"><span>Mobile (optional, for sign in)</span><input name="phone" inputMode="tel" placeholder="98480 12345" /></label>
-            <label className="field"><span>Role</span><RoleSelect /></label>
+            <label className="field"><span>Role</span><RoleSelect actor={s.role} /></label>
             <div className="field"><span>Branches</span><BranchPicker br={br} /></div>
             <button className="btn primary">Invite</button>
           </ActionForm>

@@ -8,11 +8,22 @@ import { audit } from "@/lib/audit";
 import { auth, getStaff } from "@/lib/auth";
 import { rateLimit } from "@/lib/ratelimit";
 import { act, formObj, UserError, type Result } from "@/lib/admin/guard";
-import { ROLES } from "@/lib/permissions";
+import { canAssign, canManage, ROLES, type Role } from "@/lib/permissions";
 import { normalizePhone } from "@/lib/crm/format";
 
 const { settings, user, session } = schema;
 const RESERVED = /^(invite:|views:)/;
+
+/** Loads the target account and refuses unless the signed-in person ranks above it (owner > admin > manager > staff). */
+async function managedTarget(actor: Role, id: string) {
+  const [t] = await db().select({ id: user.id, role: user.role }).from(user).where(eq(user.id, id));
+  if (!t) throw new UserError("That account no longer exists.");
+  if (!canManage(actor, t.role as Role)) throw new UserError("Only someone above this person's role can change their account.");
+  return t;
+}
+const assignable = (actor: Role, role: Role) => {
+  if (!canAssign(actor, role)) throw new UserError(role === "owner" ? "There is only one owner. The owner role cannot be given out." : "You can only give roles below your own.");
+};
 
 export async function saveSetting(fd: FormData) {
   return act("settings.manage", async (s) => {
@@ -42,6 +53,7 @@ export async function inviteUser(fd: FormData) {
     const d = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid email."), role: z.enum(ROLES), phone: z.string().optional() }).parse(formObj(fd));
     const phone = d.phone?.trim() ? normalizePhone(d.phone) : null;
     if (d.phone?.trim() && !phone) throw new UserError("Enter a valid mobile number, like 98480 12345.");
+    assignable(s.role, d.role);
     const branchIds = fd.getAll("branch").map(Number).filter((n) => Number.isInteger(n) && n > 0);
     const [exists] = await db().select({ id: user.id }).from(user).where(eq(user.email, d.email));
     if (exists) throw new UserError("This person already has an account.");
@@ -63,6 +75,8 @@ export async function setUserRole(fd: FormData) {
   return act("users.manage", async (s) => {
     const d = z.object({ id: z.string().min(1), role: z.enum(ROLES) }).parse(formObj(fd));
     if (d.id === s.userId) throw new UserError("You cannot change your own role.");
+    await managedTarget(s.role, d.id);
+    assignable(s.role, d.role);
     await db().update(user).set({ role: d.role, updatedAt: new Date() }).where(eq(user.id, d.id));
     await audit(s, "user.role", "user", d.id, { role: d.role });
   });
@@ -73,6 +87,7 @@ export async function setUserAccess(fd: FormData) {
     const d = z.object({ id: z.string().min(1), phone: z.string().optional() }).parse(formObj(fd));
     const phone = d.phone?.trim() ? normalizePhone(d.phone) : null;
     if (d.phone?.trim() && !phone) throw new UserError("Enter a valid mobile number, like 98480 12345.");
+    if (d.id !== s.userId) await managedTarget(s.role, d.id);
     const branchIds = fd.getAll("branch").map(Number).filter((n) => Number.isInteger(n) && n > 0);
     if (phone) {
       const [taken] = await db().select({ id: user.id }).from(user).where(eq(user.phone, phone));
@@ -87,6 +102,7 @@ export async function setUserActive(fd: FormData) {
   return act("users.manage", async (s) => {
     const d = z.object({ id: z.string().min(1), active: z.enum(["1", "0"]) }).parse(formObj(fd));
     if (d.id === s.userId) throw new UserError("You cannot deactivate yourself.");
+    await managedTarget(s.role, d.id);
     const active = d.active === "1";
     await db().update(user).set({ active, updatedAt: new Date() }).where(eq(user.id, d.id));
     if (!active) await db().delete(session).where(eq(session.userId, d.id));

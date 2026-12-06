@@ -2,7 +2,7 @@ export const ROLES = ["owner", "admin", "manager", "receptionist", "doctor", "as
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABEL: Record<Role, string> = {
-  owner: "Owner", admin: "Admin", manager: "Manager", receptionist: "Receptionist", doctor: "Doctor", assistant: "Assistant",
+  owner: "Super admin", admin: "Admin", manager: "Manager", receptionist: "Receptionist", doctor: "Doctor", assistant: "Assistant",
   marketing: "Marketing", support: "Streamline OS support", patient: "Patient",
   editor: "Editor", reviewer: "Reviewer", writer: "Writer",
 };
@@ -69,3 +69,12 @@ export class PermissionError extends Error {
 export function assertCan(role: Role | null | undefined, action: Action) {
   if (!can(role, action)) throw new PermissionError(action);
 }
+
+/**
+ * Staff hierarchy: one Owner (super admin), any number of Admins, then Manager, then everyone else.
+ * You may only act on people strictly below you, and only hand out roles strictly below you.
+ * Nobody can hand out Owner; there is exactly one, created by first-run setup.
+ */
+export const rank = (r: Role | null | undefined) => (r === "owner" ? 3 : r === "admin" ? 2 : r === "manager" ? 1 : 0);
+export const canManage = (actor: Role, target: Role) => rank(actor) > rank(target);
+export const canAssign = (actor: Role, role: Role) => role !== "owner" && rank(actor) > rank(role);

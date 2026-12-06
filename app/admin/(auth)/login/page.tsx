@@ -8,7 +8,7 @@ export const metadata = { title: "Sign in", robots: { index: false, follow: fals
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ expired?: string; setup?: string; idle?: string; reset?: string }> }) {
   if (await getStaff().catch(() => null)) redirect("/admin");
   const sp = await searchParams;
-  const demo = Object.keys(demoLogins()).map((role) => ({ role, label: role === "support" ? "Support" : ROLE_LABEL[role as Role] ?? role }));
+  const demo = Object.keys(await demoLogins()).map((role) => ({ role, label: role === "support" ? "Support" : ROLE_LABEL[role as Role] ?? role }));
   return (
     <main id="main" className="center-page">
       <div className="card narrow auth-card">

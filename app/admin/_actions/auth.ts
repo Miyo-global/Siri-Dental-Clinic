@@ -10,6 +10,7 @@ import { auth, demoLogins } from "@/lib/auth";
 import { rateLimit } from "@/lib/ratelimit";
 import { act, formObj, UserError, type Result } from "@/lib/admin/guard";
 import { normalizePhone } from "@/lib/crm/format";
+import { canManage, type Role } from "@/lib/permissions";
 
 const { user, account, session } = schema;
 const GENERIC = "Email, mobile or password is wrong.";
@@ -46,8 +47,9 @@ export async function signInStaff(fd: FormData): Promise<Result> {
 }
 
 export async function signInDemo(role: string): Promise<Result> {
-  const d = demoLogins()[role];
+  const d = (await demoLogins())[role];
   if (!d) return { ok: false, error: "Demo sign-in is switched off." };
+  if (!(await rateLimit(`demo:${await ip()}`, 20, 300))) return { ok: false, error: "Too many sign-ins. Please wait five minutes." };
   try {
     await auth().api.signInEmail({ body: { email: d[0], password: d[1] }, headers: await headers() });
     return { ok: true };
@@ -76,6 +78,8 @@ export async function setStaffPassword(fd: FormData) {
   return act("users.manage", async (s) => {
     const d = z.object({ id: z.string().min(1), password: z.string().min(12, "Use at least 12 characters.").max(128) }).parse(formObj(fd));
     if (d.id === s.userId) throw new UserError("Change your own password from My account.");
+    const [t] = await db().select({ role: user.role }).from(user).where(eq(user.id, d.id));
+    if (!t || !canManage(s.role, t.role as Role)) throw new UserError("Only someone above this person's role can reset their password.");
     const hash = await hashPassword(d.password);
     const r = await db().update(account).set({ password: hash, updatedAt: new Date() })
       .where(and(eq(account.userId, d.id), eq(account.providerId, "credential"))).returning({ id: account.id });
