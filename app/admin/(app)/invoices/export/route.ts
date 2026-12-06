@@ -11,7 +11,7 @@ type Row = Awaited<ReturnType<typeof invoiceRows>>[number];
 const rs = (p: number) => Math.round(p) / 100;
 
 const COLS: Column<Row>[] = [
-  { header: "Number", value: (r) => (r.status === "draft" ? "Draft" : r.number) },
+  { header: "Number", value: (r) => (r.status === "draft" ? `Draft #${r.id}` : r.number) },
   { header: "Issue date", value: (r) => r.issueDate },
   { header: "Due date", value: (r) => r.dueDate },
   { header: "Patient", value: (r) => r.patientName },

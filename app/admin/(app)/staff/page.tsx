@@ -21,7 +21,7 @@ const MATRIX_ROWS: [Action, string][] = [
 ];
 
 const RoleSelect = ({ v, actor }: { v?: string; actor: Role }) => (
-  <select name="role" defaultValue={v || "receptionist"} aria-label="Role">{ROLES.filter((r) => canAssign(actor, r)).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
+  <select name="role" defaultValue={v || "receptionist"} aria-label="Role">{ROLES.filter((r) => canAssign(actor, r) && (r !== "patient" || v === "patient")).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
 );
 
 function BranchPicker({ br, sel = [] }: { br: { id: number; name: string }[]; sel?: number[] }) {

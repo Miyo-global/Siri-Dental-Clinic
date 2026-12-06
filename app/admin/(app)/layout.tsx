@@ -35,7 +35,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
     { href: "/admin/posts", label: "Posts", group: B, show: blog },
     { href: "/admin/workflow", label: "Workflow", group: B, show: blog },
     { href: "/admin/review", label: "Review queue", badge: review.n, group: B, show: can(s.role, "post.review") },
-    { href: "/admin/calendar", label: "Calendar", group: B, show: blog },
+    { href: "/admin/calendar", label: "Content calendar", group: B, show: blog },
     { href: "/admin/media", label: "Media", group: B, show: blog },
     { href: "/admin/categories", label: "Categories", group: B, show: blog },
     { href: "/admin/tags", label: "Tags", group: B, show: blog },

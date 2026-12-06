@@ -129,3 +129,10 @@ export const minutesBetween = (a: Date | string, b: Date | string = new Date()) 
 /** Lead stages that come before a booked consultation, and before a visit. */
 export const BEFORE_BOOKED = ["new", "contacted", "qualified"] as const;
 export const BEFORE_VISITED = ["new", "contacted", "qualified", "consultation_booked"] as const;
+
+/** "45 min", "2 h 5 min", "3 h". */
+export function durationLabel(min: number): string {
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60), m = min % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}

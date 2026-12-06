@@ -4,7 +4,7 @@ import { db, schema } from "@/lib/db";
 import { requireStaff } from "@/lib/admin/guard";
 import { can } from "@/lib/permissions";
 import { istDayKey, formatIst } from "@/lib/admin/ist";
-import { addDays, istDayRange, istParts, minutesBetween, weekStart, isDay, hhmm } from "@/lib/crm/appointments";
+import { addDays, istDayRange, istParts, minutesBetween, durationLabel, weekStart, isDay, hhmm } from "@/lib/crm/appointments";
 import { ActionForm } from "../../_components/ActionForm";
 import { Denied, Empty, PageHead } from "../../_components/ui";
 import { moveAppointment, removeFromWaitlist } from "../../_actions/appointments";
@@ -119,7 +119,7 @@ async function TodayQueue({ s, today, branchId, doctorId, editable }: Ctx) {
     <>
       <section className="kpis" aria-label="Today so far">
         <div className="card kpi"><span className="eyebrow">Booked today</span><strong>{rows.filter((r) => r.kind === "booked" && r.status !== "cancelled").length}</strong><span className="meta">{rows.filter((r) => r.kind === "walk_in").length} walk-ins</span></div>
-        <div className="card kpi"><span className="eyebrow">Waiting now</span><strong>{cols[1]!.items.length}</strong><span className="meta">{cols[1]!.items[0]?.arrivedAt ? `Longest ${minutesBetween(cols[1]!.items[0].arrivedAt)} min` : "Nobody waiting"}</span></div>
+        <div className="card kpi"><span className="eyebrow">Waiting now</span><strong>{cols[1]!.items.length}</strong><span className="meta">{cols[1]!.items[0]?.arrivedAt ? `Longest ${durationLabel(minutesBetween(cols[1]!.items[0].arrivedAt))}` : "Nobody waiting"}</span></div>
         <div className="card kpi"><span className="eyebrow">Finished</span><strong>{cols[3]!.items.length}</strong><span className="meta">Visits done today</span></div>
         <div className="card kpi"><span className="eyebrow">No-shows and cancelled</span><strong>{off.length}</strong><span className="meta">Today</span></div>
       </section>
@@ -139,9 +139,9 @@ async function TodayQueue({ s, today, branchId, doctorId, editable }: Ctx) {
                         {a.doctor ? ` · ${a.doctor}` : " · Any doctor"}{a.treatment || a.reason ? ` · ${a.treatment ?? a.reason}` : ""}
                         {branchSuffix(a.branch, branchId)}
                       </span>
-                      {a.status === "arrived" && a.arrivedAt && <span className={`${css.wait}${minutesBetween(a.arrivedAt) > 20 ? ` ${css.late}` : ""}`}>Waiting {minutesBetween(a.arrivedAt)} min</span>}
-                      {a.status === "in_chair" && a.seatedAt && <span className={css.wait}>In chair {minutesBetween(a.seatedAt)} min</span>}
-                      {late && <span className={`${css.wait} ${css.late}`}>Late by {minutesBetween(a.startsAt)} min</span>}
+                      {a.status === "arrived" && a.arrivedAt && <span className={`${css.wait}${minutesBetween(a.arrivedAt) > 20 ? ` ${css.late}` : ""}`}>Waiting {durationLabel(minutesBetween(a.arrivedAt))}</span>}
+                      {a.status === "in_chair" && a.seatedAt && <span className={css.wait}>In chair {durationLabel(minutesBetween(a.seatedAt))}</span>}
+                      {late && <span className={`${css.wait} ${css.late}`}>Late by {durationLabel(minutesBetween(a.startsAt))}</span>}
                       {a.status === "requested" && <ApptPill status="requested" />}
                       {editable && <MoveButtons id={a.id} status={a.status} startsAt={a.startsAt} today={today} now={now} withCancel={a.status !== "completed"} />}
                     </li>

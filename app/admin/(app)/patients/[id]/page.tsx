@@ -122,6 +122,9 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
       } />
 
       {mergedTo[0] && <p className="card notice" role="status">This record was merged into <Link href={`/admin/patients/${mergedTo[0].id}`}>{mergedTo[0].code}</Link>. New activity belongs there.</p>}
+      <nav className="jump" aria-label="Sections of this record">
+        {[["visits-h", "Visits"], ["plan-h", "Plan"], ["notes-h", "Notes"], ["inv-h", "Invoices"], ["img-h", "X-rays and photos"], ["msg-h", "Messages"], ["tl-h", "Timeline"]].map(([h, l]) => <a key={h} href={`#${h}`}>{l}</a>)}
+      </nav>
       <section className="card stack" aria-label="Patient profile">
         <div className={css.head}>
           <span className={`avatar ${css.big}`} aria-hidden>{initials(pt.name)}</span>
