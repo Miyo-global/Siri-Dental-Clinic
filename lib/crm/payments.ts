@@ -4,18 +4,28 @@ import { db, schema } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { emit, type CrmEvent } from "./events";
 import { selfUrl } from "@/lib/site";
-import { statusAfterPayment } from "./invoice";
 
 const { invoices, payments } = schema;
 
-/** Recompute paidPaise from the payments table and set the status. Void and draft invoices keep their status. */
+/**
+ * Recompute paidPaise from the payments table and set the status in one statement, so a void or
+ * a second payment landing at the same moment cannot be overwritten. Void and draft keep their status.
+ */
 export async function syncInvoicePaid(invoiceId: number): Promise<{ reachedPaid: boolean; paidPaise: number; totalPaise: number; status: string } | null> {
-  const [inv] = await db().select({ status: invoices.status, totalPaise: invoices.totalPaise }).from(invoices).where(eq(invoices.id, invoiceId));
-  if (!inv) return null;
-  const [{ paid }] = await db().select({ paid: sql<number>`coalesce(sum(${payments.amountPaise}), 0)::int` }).from(payments).where(eq(payments.invoiceId, invoiceId));
-  const status = inv.status === "void" || inv.status === "draft" ? inv.status : statusAfterPayment(inv.totalPaise, paid);
-  await db().update(invoices).set({ paidPaise: paid, status, updatedAt: new Date() }).where(eq(invoices.id, invoiceId));
-  return { reachedPaid: status === "paid" && inv.status !== "paid", paidPaise: paid, totalPaise: inv.totalPaise, status };
+  const res = await db().execute(sql`
+    with p as (select coalesce(sum(amount_paise), 0)::int as paid from payments where invoice_id = ${invoiceId}),
+         prev as (select status::text as status from invoices where id = ${invoiceId})
+    update invoices i set paid_paise = p.paid, updated_at = now(),
+      status = case when i.status in ('void', 'draft') then i.status
+                    when p.paid >= i.total_paise then 'paid'::invoice_status
+                    when p.paid > 0 then 'partially_paid'::invoice_status
+                    else 'issued'::invoice_status end
+    from p, prev where i.id = ${invoiceId}
+    returning i.status::text as status, i.paid_paise as paid, i.total_paise as total, prev.status as prev`);
+  const rows = (res as unknown as { rows?: { status: string; paid: number; total: number; prev: string }[] }).rows ?? [];
+  const r = rows[0];
+  if (!r) return null;
+  return { reachedPaid: r.status === "paid" && r.prev !== "paid", paidPaise: Number(r.paid), totalPaise: Number(r.total), status: r.status };
 }
 
 /** Public link to the invoice PDF, used in WhatsApp and email messages. */
