@@ -34,7 +34,7 @@ export async function proxy(req: NextRequest) {
     // The admin layout reads this to log page views for roles that must be audited.
     const fwd = new Headers(req.headers);
     fwd.set("x-adm-path", (pathname.startsWith("/admin") ? pathname : `/admin${pathname === "/" ? "" : pathname}`) + req.nextUrl.search);
-    if (pathname === "/robots.txt" || isApi || pathname.startsWith("/admin") || pathname.startsWith("/_next")) {
+    if (pathname === "/robots.txt" || pathname === "/manifest.webmanifest" || isApi || pathname.startsWith("/admin") || pathname.startsWith("/_next")) {
       res = NextResponse.next({ request: { headers: fwd } });
     } else {
       const url = req.nextUrl.clone();
