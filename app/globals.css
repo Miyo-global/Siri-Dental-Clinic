@@ -86,15 +86,15 @@ p{margin:0}
 .more i::after{content:"";position:absolute;right:0;top:-4px;width:8px;height:8px;border-top:2px solid;border-right:2px solid;transform:rotate(45deg)}
 a:hover .more i{width:44px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(20px,3vw,40px) clamp(18px,2.4vw,32px)}
-.card{text-decoration:none;display:flex;flex-direction:column}
-.card .cover{aspect-ratio:4/3;transition:transform .6s var(--ease-out),box-shadow .6s var(--ease-out)}
-.card:hover .cover,.feature:hover .cover{transform:translateY(-6px);box-shadow:0 26px 50px -30px rgba(14,59,58,.45)}
+.card:where(:not(.adm *)){text-decoration:none;display:flex;flex-direction:column}
+.card:where(:not(.adm *)) .cover{aspect-ratio:4/3;transition:transform .6s var(--ease-out),box-shadow .6s var(--ease-out)}
+.card:where(:not(.adm *)):hover .cover,.feature:hover .cover{transform:translateY(-6px);box-shadow:0 26px 50px -30px rgba(14,59,58,.45)}
 .feature .cover{transition:transform .6s var(--ease-out),box-shadow .6s var(--ease-out)}
-.card .meta{margin-top:18px}
-.card h3{font-size:clamp(21px,1.7vw,25px);margin:10px 0 10px;transition:color .3s var(--ease)}
-.card:hover h3{color:var(--deep-2)}
-.card p{color:var(--text-secondary);font-size:16px}
-.card[hidden]{display:none}
+.card:where(:not(.adm *)) .meta{margin-top:18px}
+.card:where(:not(.adm *)) h3{font-size:clamp(21px,1.7vw,25px);margin:10px 0 10px;transition:color .3s var(--ease)}
+.card:where(:not(.adm *)):hover h3{color:var(--deep-2)}
+.card:where(:not(.adm *)) p{color:var(--text-secondary);font-size:16px}
+.card:where(:not(.adm *))[hidden]{display:none}
 @media (max-width:960px){.grid{grid-template-columns:repeat(2,1fr)}.feature{grid-template-columns:1fr}}
 @media (max-width:600px){.grid{grid-template-columns:1fr}}
 

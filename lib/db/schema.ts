@@ -259,7 +259,7 @@ export const invoiceStatusEnum = pgEnum("invoice_status", ["draft", "issued", "p
 export const planStatusEnum = pgEnum("plan_status", ["proposed", "accepted", "in_progress", "done", "cancelled"]);
 
 export type Utm = { source?: string; medium?: string; campaign?: string; term?: string; content?: string; gclid?: string; fbclid?: string; landing?: string; referrer?: string };
-export type InvoiceItem = { description: string; qty: number; unitPaise: number; discountPaise?: number; gstRate?: number; treatmentId?: number };
+export type InvoiceItem = { description: string; qty: number; unitPaise: number; discountPaise?: number; gstRate?: number; treatmentId?: number; hsnSac?: string };
 
 export type Consent = { whatsapp?: boolean; sms?: boolean; email?: boolean; marketing?: boolean; treatment?: boolean; updatedAt?: string; by?: string };
 
@@ -297,9 +297,12 @@ export const treatments = pgTable("treatments", {
   category: text("category").notNull(),
   pricePaise: integer("price_paise").notNull().default(0),
   gstRate: integer("gst_rate").notNull().default(0),
+  code: text("code"),
+  hsnSac: text("hsn_sac").notNull().default("999312"),
+  durationMin: integer("duration_min").notNull().default(30),
   active: boolean("active").notNull().default(true),
   sort: integer("sort").notNull().default(0),
-});
+}, (t) => [uniqueIndex("treatments_code_idx").on(t.code)]);
 
 export const patients = pgTable("patients", {
   id: serial("id").primaryKey(),

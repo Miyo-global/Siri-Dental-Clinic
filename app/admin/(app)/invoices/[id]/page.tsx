@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import QRCode from "qrcode";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -80,12 +81,12 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           <p><Link href={`/admin/patients/${v.patient.id}`} className="strong">{v.patient.name}</Link></p>
           <p className={css.muted}>Patient ID {v.patient.code}{v.patient.phone ? `, ${v.patient.phone}` : ""}</p>
         </section>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Line items">
           <table className="table">
-            <thead><tr><th scope="col">#</th><th scope="col">Description</th><th scope="col" className="num">Qty</th><th scope="col" className="num">Rate (₹)</th><th scope="col" className="num">Discount (₹)</th><th scope="col" className="num">GST</th><th scope="col" className="num">Amount (₹)</th></tr></thead>
+            <thead><tr><th scope="col">#</th><th scope="col">Description</th><th scope="col">HSN/SAC</th><th scope="col" className="num">Qty</th><th scope="col" className="num">Rate (₹)</th><th scope="col" className="num">Discount (₹)</th><th scope="col" className="num">GST</th><th scope="col" className="num">Amount (₹)</th></tr></thead>
             <tbody>
               {v.lines.map((l) => (
-                <tr key={l.n}><td>{l.n}</td><td>{l.description}</td><td className="num">{l.qty}</td><td className="num">{l.rate}</td><td className="num">{l.discount || "-"}</td><td className="num">{l.gst}</td><td className="num">{l.amount}</td></tr>
+                <tr key={l.n}><td>{l.n}</td><td>{l.description}</td><td className="mono">{l.hsn}</td><td className="num">{l.qty}</td><td className="num">{l.rate}</td><td className="num">{l.discount || "-"}</td><td className="num">{l.gst}</td><td className="num">{l.amount}</td></tr>
               ))}
             </tbody>
           </table>
@@ -93,7 +94,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         <dl className="totals">
           <dt>Subtotal</dt><dd>{rupees(v.subtotalPaise)}</dd>
           {v.discountPaise > 0 && <><dt>Discount</dt><dd>- {rupees(v.discountPaise)}</dd></>}
-          <dt>GST</dt><dd>{rupees(v.taxPaise)}</dd>
+          {v.taxRows.map(([k, p]) => <Fragment key={k}><dt>{k}</dt><dd>{rupees(p)}</dd></Fragment>)}
           <dt className="grand">Total</dt><dd className="grand">{rupees(v.totalPaise)}</dd>
           <dt>Paid</dt><dd>{rupees(v.paidPaise)}</dd>
           <dt className="grand">Balance due</dt><dd className="grand">{rupees(v.status === "void" ? 0 : v.balancePaise)}</dd>

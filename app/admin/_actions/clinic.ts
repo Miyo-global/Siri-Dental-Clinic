@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import { toPaise } from "@/lib/crm/format";
 import { GST_RATES, GSTIN_RE, TREATMENT_CATEGORIES, type ClinicDetails } from "@/lib/crm/patient-utils";
 import { slugify } from "@/lib/slug";
+import { DENTAL_SAC } from "@/lib/crm/invoice";
 import { act, formObj, UserError } from "@/lib/admin/guard";
 
 const { doctors, treatments, settings } = schema;
@@ -54,16 +55,23 @@ export async function saveTreatment(fd: FormData) {
     const d = z.object({
       id: optId,
       name: z.string().trim().min(2, "Enter the treatment name.").max(120),
-      category: z.enum(TREATMENT_CATEGORIES),
+      code: z.string().trim().toUpperCase().max(20, "Keep the code under 20 characters.").regex(/^[A-Z0-9-]*$/, "Use letters, numbers and dashes in the code.").optional().transform((v) => v || null),
+      category: z.enum(TREATMENT_CATEGORIES, { message: "Pick a category." }),
       price: z.string().max(20),
+      hsnSac: z.string().trim().regex(/^\d{4,8}$/, "HSN/SAC is 4 to 8 digits, for example 999312.").optional().transform((v) => v || DENTAL_SAC),
+      durationMin: z.union([z.literal(""), z.coerce.number().int().min(5, "Chair time is at least 5 minutes.").max(600, "Chair time is at most 10 hours.")]).optional().transform((v) => (v === "" || v == null ? 30 : v)),
       gstRate: z.coerce.number().int().refine((n) => (GST_RATES as readonly number[]).includes(n), "Pick a GST rate."),
       active: check,
       sort: z.union([z.literal(""), z.coerce.number().int().min(0).max(9999)]).optional().transform((v) => (v === "" || v == null ? 0 : v)),
     }).parse(formObj(fd));
     const pricePaise = toPaise(d.price);
     if (!Number.isFinite(pricePaise) || pricePaise < 0 || pricePaise > 100_000_000) throw new UserError("Enter a valid price in rupees.");
-    const { id, name, category, gstRate, active, sort } = d;
-    const v = { name, category, gstRate, active, sort, pricePaise };
+    const { id, name, code, category, gstRate, active, sort, hsnSac, durationMin } = d;
+    const v = { name, code, category, gstRate, active, sort, pricePaise, hsnSac, durationMin };
+    if (code) {
+      const [dup] = await db().select({ id: treatments.id }).from(treatments).where(id ? and(eq(treatments.code, code), ne(treatments.id, id)) : eq(treatments.code, code));
+      if (dup) throw new UserError(`Code ${code} is already used by another service.`);
+    }
     if (id) {
       const [row] = await db().update(treatments).set(v).where(eq(treatments.id, id)).returning({ id: treatments.id });
       if (!row) throw new UserError("That treatment no longer exists.");

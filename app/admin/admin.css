@@ -1,7 +1,7 @@
 .adm {
   /* Stitch "Lumina Clinical Editorial" tokens, rebranded for Siri Dental. */
   --canvas: #F8FAFC; --panel: #FFFFFF; --field: #FFFFFF; --hover: #F1F5F9; --thead: #F8FAFC;
-  --deep: #0F172A; --deep-2: #006B5F; --accent: #0D9488; --accent-h: #0B7F75; --mint: #CCFBF1; --on-accent: #FFFFFF;
+  --deep: #0F172A; --deep-2: #006B5F; --accent: #0F766E; --accent-h: #115E59; --mint: #CCFBF1; --on-accent: #FFFFFF;
   --side: #0B2B28; --side-t: #CFE7E3; --side-active: #CCFBF1; --side-active-t: #0B2B28;
   --t1: #0F172A; --t2: #475569; --t3: #64748B; --line: #E2E8F0; --line-s: #CBD5E1;
   --ok: #047857; --warn: #B45309; --err: #DC2626; --info: #0369A1;
@@ -66,7 +66,7 @@
 
 .adm .page-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; }
 .adm .head-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.adm .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: clamp(16px, 2vw, 24px); }
+.adm .card { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: clamp(16px, 2vw, 24px); }
 .adm .card.flush { padding: 0; overflow: hidden; }
 .adm .card.narrow { max-width: 460px; width: 100%; }
 .adm .narrow-l { max-width: 640px; }
@@ -554,3 +554,4 @@ body:has(.adm[data-theme="dark"]) { background: #0B1210; }
   .adm .auth-split > .auth-card { border-radius: var(--r) var(--r) 0 0; order: -1; }
   .adm .auth-brand { border-radius: 0 0 var(--r) var(--r); }
 }
+.adm .mono { font-family: var(--fm); font-size: 13px; }

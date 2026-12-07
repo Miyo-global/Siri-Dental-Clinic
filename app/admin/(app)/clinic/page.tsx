@@ -3,41 +3,38 @@ import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
-import { rupees } from "@/lib/crm/format";
-import { GST_RATES, TREATMENT_CATEGORIES, type ClinicDetails } from "@/lib/crm/patient-utils";
-import { addLeave, deleteLeave, saveBranch, saveClinic, saveDoctor, saveTreatment } from "../../_actions/clinic";
+import { type ClinicDetails } from "@/lib/crm/patient-utils";
+import { addLeave, deleteLeave, saveBranch, saveClinic, saveDoctor } from "../../_actions/clinic";
 import { istDayKey } from "@/lib/admin/ist";
 import { ActionForm } from "../../_components/ActionForm";
 import { Denied, PageHead, Pill } from "../../_components/ui";
 
 export const metadata = { title: "Clinic setup", robots: { index: false, follow: false } };
 
-type SP = { doctor?: string; treatment?: string };
+type SP = { doctor?: string };
 
 export default async function ClinicPage({ searchParams }: { searchParams: Promise<SP> }) {
   const s = await requireStaff();
   if (!can(s.role, "crm.settings")) return <Denied what="clinic setup" />;
   const sp = await searchParams;
-  const { doctors, treatments, settings } = schema;
+  const { doctors, settings } = schema;
   const [brs, leave, docUsers] = await Promise.all([
     db().select().from(schema.branches).orderBy(asc(schema.branches.sort), asc(schema.branches.name)),
     db().select({ l: schema.doctorLeave, doctor: doctors.name }).from(schema.doctorLeave).innerJoin(doctors, eq(doctors.id, schema.doctorLeave.doctorId)).orderBy(asc(schema.doctorLeave.fromDate)),
     db().select({ id: schema.user.id, name: schema.user.name }).from(schema.user).where(eq(schema.user.role, "doctor")).orderBy(asc(schema.user.name)),
   ]);
   const today = istDayKey(new Date());
-  const [docs, cat, [clinicRow]] = await Promise.all([
+  const [docs, [clinicRow]] = await Promise.all([
     db().select().from(doctors).orderBy(asc(doctors.name)),
-    db().select().from(treatments).orderBy(asc(treatments.category), asc(treatments.sort), asc(treatments.name)),
     db().select().from(settings).where(eq(settings.key, "clinic")),
   ]);
   const c = (clinicRow?.value ?? {}) as Partial<ClinicDetails>;
   const ed = docs.find((d) => d.id === Number(sp.doctor));
-  const et = cat.find((t) => t.id === Number(sp.treatment));
 
   return (
     <>
-      <PageHead eyebrow="Settings" title="Clinic setup" sub="Doctors, leave, branches, the treatment price list and the details printed on invoices." />
-      <nav className="tabs" aria-label="Sections"><a href="#doctors">Doctors</a><a href="#leave">Leave</a><a href="#branches">Branches</a><a href="#treatments">Prices</a><a href="#details">Invoice details</a></nav>
+      <PageHead eyebrow="Settings" title="Clinic setup" sub="Doctors, leave, branches and the details printed on invoices. Prices live under Services." />
+      <nav className="tabs" aria-label="Sections"><a href="#doctors">Doctors</a><a href="#leave">Leave</a><a href="#branches">Branches</a><Link href="/admin/services">Services and prices</Link><a href="#details">Invoice details</a></nav>
 
       <section className="card stack" aria-labelledby="doc-h" id="doctors">
         <h2 id="doc-h">Doctors</h2>
@@ -127,48 +124,6 @@ export default async function ClinicPage({ searchParams }: { searchParams: Promi
             </li>
           ))}
         </ul>
-      </section>
-
-      <section className="card stack" aria-labelledby="tr-h" id="treatments">
-        <h2 id="tr-h">Treatment catalogue</h2>
-        <p className="hint">Prices are the default when a treatment is added to a plan or invoice. Staff can change them per patient.</p>
-        {cat.length > 0 && (
-          <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th scope="col">Treatment</th><th scope="col">Category</th><th scope="col" className="num">Price</th><th scope="col" className="num">GST</th><th scope="col" className="num">Sort</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Edit</span></th></tr></thead>
-              <tbody>
-                {cat.map((t) => (
-                  <tr key={t.id}>
-                    <td>{t.name}</td>
-                    <td>{t.category}</td>
-                    <td className="num">{rupees(t.pricePaise)}</td>
-                    <td className="num">{t.gstRate}%</td>
-                    <td className="num">{t.sort}</td>
-                    <td>{t.active ? "Active" : <span className="meta">Hidden</span>}</td>
-                    <td><Link className="btn sm" href={`/admin/clinic?treatment=${t.id}#treatment-form`}>Edit</Link></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <ActionForm key={et?.id ?? "new"} action={saveTreatment} success={et ? "Treatment saved." : "Treatment added."} reset={!et} redirectTo={et ? "/admin/clinic#treatments" : undefined} label={et ? "Edit treatment" : "Add treatment"}>
-          <h3 id="treatment-form">{et ? `Edit ${et.name}` : "Add a treatment"}</h3>
-          {et && <input type="hidden" name="id" value={et.id} />}
-          <div className="form-grid">
-            <label className="field"><span>Name</span><input name="name" required maxLength={120} defaultValue={et?.name} /></label>
-            <label className="field"><span>Category</span>
-              <select name="category" required defaultValue={et?.category ?? "General"}>{TREATMENT_CATEGORIES.map((x) => <option key={x}>{x}</option>)}</select>
-            </label>
-            <label className="field"><span>Price (₹)</span><input name="price" required inputMode="decimal" defaultValue={et ? (et.pricePaise / 100).toFixed(2) : ""} placeholder="0.00" /></label>
-            <label className="field"><span>GST rate</span>
-              <select name="gstRate" defaultValue={et?.gstRate ?? 0}>{GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}</select>
-            </label>
-            <label className="field"><span>Sort order</span><input name="sort" type="number" min={0} max={9999} defaultValue={et?.sort ?? 0} /></label>
-            <label className="check"><input type="checkbox" name="active" defaultChecked={et?.active ?? true} /><span>Active (shown when adding to plans and invoices)</span></label>
-          </div>
-          <div className="row"><button className="btn primary">{et ? "Save treatment" : "Add treatment"}</button>{et && <Link className="btn ghost" href="/admin/clinic#treatments">Cancel</Link>}</div>
-        </ActionForm>
       </section>
 
       <section className="card stack" aria-labelledby="cl-h" id="details">

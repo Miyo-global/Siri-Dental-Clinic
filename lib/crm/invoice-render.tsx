@@ -2,7 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { BUSINESS } from "@/lib/site";
 import { formatIstDate } from "@/lib/admin/ist";
-import { amountInWords, balance, computeTotals, INVOICE_STATUS, payMethodLabel, type InvoiceStatus } from "./invoice";
+import { amountInWords, balance, computeTotals, DENTAL_SAC, gstSummary, INVOICE_STATUS, payMethodLabel, type InvoiceStatus } from "./invoice";
 
 export type Clinic = { name: string; legalName: string; gstin: string; address: string; phone: string; email: string; invoicePrefix: string; invoiceFooter: string; upiId: string };
 
@@ -55,14 +55,23 @@ export async function loadInvoiceView(id: number) {
     clinic,
     lines: t.lines.map((l, i) => ({
       n: i + 1, description: l.description, qty: String(l.qty), rate: amt(l.unitPaise), discount: l.discount ? amt(l.discount) : "",
-      gst: `${l.gstRate ?? 0}%`, tax: amt(l.tax), amount: amt(l.total),
+      gst: `${l.gstRate ?? 0}%`, tax: amt(l.tax), amount: amt(l.total), hsn: l.hsnSac || DENTAL_SAC,
     })),
+    taxRows: taxRows(t.lines),
     subtotalPaise: inv.subtotalPaise, discountPaise: inv.discountPaise, taxPaise: inv.taxPaise, totalPaise: inv.totalPaise, paidPaise: inv.paidPaise,
     balancePaise: balance(inv.totalPaise, inv.paidPaise),
     words: amountInWords(inv.totalPaise),
     payments: pays.map((x) => ({ id: x.id, kind: x.kind, amountPaise: x.amountPaise, method: payMethodLabel(x.method), reference: x.reference, paidAt: x.paidAt })),
   };
 }
+/** Totals rows for tax: CGST and SGST per rate (intra-state supply), or one GST row when there is no tax. */
+export function taxRows(lines: Parameters<typeof gstSummary>[0]): [string, number][] {
+  const rows = gstSummary(lines).filter((r) => r.tax > 0);
+  if (!rows.length) return [["GST", 0]];
+  return rows.flatMap((r) => [[`CGST @ ${r.rate / 2}%`, r.cgst], [`SGST @ ${r.rate / 2}%`, r.sgst]] as [string, number][]);
+}
+const descHsn = (l: { description: string; hsn: string }) => `${l.description} (HSN/SAC ${l.hsn})`;
+
 export type InvoiceView = NonNullable<Awaited<ReturnType<typeof loadInvoiceView>>>;
 
 async function view(id: number): Promise<InvoiceView> {
@@ -137,7 +146,7 @@ export async function renderPdf(id: number | InvoiceView): Promise<Uint8Array> {
   };
   head();
   for (const l of v.lines) {
-    const lines = wrap(l.description, cols.qty - 40 - cols.desc, 9);
+    const lines = wrap(descHsn(l), cols.qty - 40 - cols.desc, 9);
     const h = lines.length * 12 + 6;
     if (y - h < M + 40) { page = doc.addPage([W, H]); y = H - M; head(); }
     text(String(l.n), cols.n + 4, 9); right(l.qty, cols.qty, 9); right(l.rate, cols.rate, 9); right(l.discount || "-", cols.disc, 9); right(l.gst, cols.gst, 9); right(l.amount, cols.amt, 9);
@@ -151,7 +160,7 @@ export async function renderPdf(id: number | InvoiceView): Promise<Uint8Array> {
   const tot: [string, string, boolean][] = [
     ["Subtotal", `Rs. ${amt(v.subtotalPaise)}`, false],
     ...(v.discountPaise ? [["Discount", `- Rs. ${amt(v.discountPaise)}`, false] as [string, string, boolean]] : []),
-    ["GST", `Rs. ${amt(v.taxPaise)}`, false],
+    ...v.taxRows.map(([k, p]) => [k, `Rs. ${amt(p)}`, false] as [string, string, boolean]),
     ["Total", `Rs. ${amt(v.totalPaise)}`, true],
     ["Paid", `Rs. ${amt(v.paidPaise)}`, false],
     ["Balance due", `Rs. ${amt(v.balancePaise)}`, true],
@@ -182,12 +191,12 @@ export async function renderDocx(id: number | InvoiceView): Promise<Buffer> {
     new TableCell({ width: o.w ? { size: o.w, type: WidthType.PERCENTAGE } : undefined, shading: o.shade ? { fill: "EAF5F3" } : undefined, children: [P(t, { bold: o.bold, align: o.align, size: 18 })] });
   const widths = [5, 41, 8, 13, 11, 8, 14];
   const header = new TableRow({ tableHeader: true, children: ["#", "Description", "Qty", "Rate (₹)", "Disc. (₹)", "GST", "Amount (₹)"].map((h, i) => cell(h, { bold: true, shade: true, w: widths[i], align: i >= 2 ? R : undefined })) });
-  const rows = v.lines.map((l) => new TableRow({ children: [String(l.n), l.description, l.qty, l.rate, l.discount || "-", l.gst, l.amount].map((t, i) => cell(t, { w: widths[i], align: i >= 2 ? R : undefined })) }));
+  const rows = v.lines.map((l) => new TableRow({ children: [String(l.n), descHsn(l), l.qty, l.rate, l.discount || "-", l.gst, l.amount].map((t, i) => cell(t, { w: widths[i], align: i >= 2 ? R : undefined })) }));
   const none = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
   const totals: [string, string, boolean][] = [
     ["Subtotal", amt(v.subtotalPaise), false],
     ...(v.discountPaise ? [["Discount", `- ${amt(v.discountPaise)}`, false] as [string, string, boolean]] : []),
-    ["GST", amt(v.taxPaise), false], ["Total", amt(v.totalPaise), true], ["Paid", amt(v.paidPaise), false], ["Balance due", amt(v.balancePaise), true],
+    ...v.taxRows.map(([k, p]) => [k, amt(p), false] as [string, string, boolean]), ["Total", amt(v.totalPaise), true], ["Paid", amt(v.paidPaise), false], ["Balance due", amt(v.balancePaise), true],
   ];
   const totalsTable = new Table({
     width: { size: 45, type: WidthType.PERCENTAGE }, alignment: AlignmentType.RIGHT,
@@ -231,7 +240,7 @@ export async function renderImage(id: number | InvoiceView, format: "png" | "jpg
   const { ImageResponse } = await import("next/og");
   const W = 1240;
   // ponytail: row height estimated from description length (~38 chars per line at 22px); measure with satori if it clips.
-  const rowsH = v.lines.reduce((h, l) => h + 34 + Math.max(1, Math.ceil(l.description.length / 38)) * 30, 0);
+  const rowsH = v.lines.reduce((h, l) => h + 34 + Math.max(1, Math.ceil(descHsn(l).length / 38)) * 30, 0);
   const height = Math.max(1754, 1150 + rowsH + (v.notes ? 60 + Math.ceil(v.notes.length / 90) * 30 : 0));
   const c = { ink: "#14181c", muted: "#5f6b73", teal: "#0d9488", line: "#dfe3e5", head: "#eaf5f3" };
   const cols = [60, 520, 90, 150, 130, 90, 200];
@@ -239,7 +248,7 @@ export async function renderImage(id: number | InvoiceView, format: "png" | "jpg
   const totals: [string, string, boolean][] = [
     ["Subtotal", `Rs. ${amt(v.subtotalPaise)}`, false],
     ...(v.discountPaise ? [["Discount", `- Rs. ${amt(v.discountPaise)}`, false] as [string, string, boolean]] : []),
-    ["GST", `Rs. ${amt(v.taxPaise)}`, false], ["Total", `Rs. ${amt(v.totalPaise)}`, true], ["Paid", `Rs. ${amt(v.paidPaise)}`, false], ["Balance due", `Rs. ${amt(v.balancePaise)}`, true],
+    ...v.taxRows.map(([k, p]) => [k, `Rs. ${amt(p)}`, false] as [string, string, boolean]), ["Total", `Rs. ${amt(v.totalPaise)}`, true], ["Paid", `Rs. ${amt(v.paidPaise)}`, false], ["Balance due", `Rs. ${amt(v.balancePaise)}`, true],
   ];
   const meta = [["Invoice no.", v.number], ["Issue date", v.issueDateText], ...(v.dueDateText ? [["Due date", v.dueDateText]] : []), ["Status", v.statusLabel]];
   const res = new ImageResponse(
@@ -275,7 +284,7 @@ export async function renderImage(id: number | InvoiceView, format: "png" | "jpg
           </div>
           {v.lines.map((l) => (
             <div key={l.n} style={{ display: "flex", padding: "16px 10px", borderBottom: `2px solid ${c.line}`, fontSize: 22 }}>
-              {[String(l.n), l.description, l.qty, l.rate, l.discount || "-", l.gst, l.amount].map((t, i) => <div key={i} style={cellStyle(i)}>{t}</div>)}
+              {[String(l.n), descHsn(l), l.qty, l.rate, l.discount || "-", l.gst, l.amount].map((t, i) => <div key={i} style={cellStyle(i)}>{t}</div>)}
             </div>
           ))}
         </div>

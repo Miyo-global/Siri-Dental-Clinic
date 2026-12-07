@@ -43,6 +43,25 @@ export function computeTotals(items: InvoiceItem[]): Totals {
   return { lines, subtotalPaise: sum("gross"), discountPaise: sum("discount"), taxPaise: sum("tax"), totalPaise: sum("total") };
 }
 
+/** SAC for dental services (heading 9993, human health). Used when a line has no code of its own. */
+export const DENTAL_SAC = "999312";
+
+export type GstRow = { rate: number; taxable: number; cgst: number; sgst: number; tax: number };
+/**
+ * GST summary by rate. Dental care is delivered at the clinic, so the place of supply is the clinic's
+ * own state and the tax is always split into CGST and SGST (no IGST). Odd paise go to SGST.
+ */
+export function gstSummary(lines: Pick<Line, "gstRate" | "taxable" | "tax">[]): GstRow[] {
+  const by = new Map<number, GstRow>();
+  for (const l of lines) {
+    const rate = l.gstRate ?? 0;
+    const r = by.get(rate) ?? { rate, taxable: 0, cgst: 0, sgst: 0, tax: 0 };
+    r.taxable += l.taxable; r.tax += l.tax;
+    by.set(rate, r);
+  }
+  return [...by.values()].sort((a, b) => a.rate - b.rate).map((r) => ({ ...r, cgst: Math.floor(r.tax / 2), sgst: r.tax - Math.floor(r.tax / 2) }));
+}
+
 export const balance = (totalPaise: number, paidPaise: number) => Math.max(0, totalPaise - paidPaise);
 
 export function statusAfterPayment(totalPaise: number, paidPaise: number): "paid" | "partially_paid" | "issued" {
@@ -101,6 +120,7 @@ export const invoiceItemSchema = z.object({
   discountPaise: z.coerce.number().int().min(0, "Discount cannot be negative.").default(0),
   gstRate: z.coerce.number().refine((r) => (GST_RATES as readonly number[]).includes(r), "GST rate must be 0, 5, 12, 18 or 28.").default(0),
   treatmentId: z.coerce.number().int().positive().optional(),
+  hsnSac: z.string().trim().regex(/^(\d{4,8})?$/, "HSN/SAC is 4 to 8 digits, for example 999312.").optional().transform((v) => v || DENTAL_SAC),
 });
 
 export const invoiceFormSchema = z.object({

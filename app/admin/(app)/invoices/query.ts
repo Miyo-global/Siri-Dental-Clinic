@@ -40,7 +40,7 @@ export async function editorOptions(pq: string | undefined, chosen: number | und
       ? db().select(cols).from(patients).where(or(ilike(patients.code, `%${q}%`), ilike(patients.name, `%${q}%`), ...(digits.length >= 4 ? [ilike(patients.phone, `%${digits}%`)] : []))).orderBy(patients.name).limit(50)
       : db().select(cols).from(patients).orderBy(desc(patients.createdAt)).limit(50),
     chosen ? db().select(cols).from(patients).where(eq(patients.id, chosen)) : Promise.resolve([]),
-    db().select({ id: treatments.id, name: treatments.name, pricePaise: treatments.pricePaise, gstRate: treatments.gstRate })
+    db().select({ id: treatments.id, name: treatments.name, code: treatments.code, pricePaise: treatments.pricePaise, gstRate: treatments.gstRate, hsnSac: treatments.hsnSac })
       .from(treatments).where(eq(treatments.active, true)).orderBy(treatments.sort, treatments.name),
   ]);
   const seen = new Set(list.map((p) => p.id));
