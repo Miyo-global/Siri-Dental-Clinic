@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useState } from "react";
+import { motion } from "motion/react";
 
 export type NavItem = { href: string; label: string; badge?: number; group?: string; soon?: boolean };
 
@@ -16,6 +17,7 @@ export function Nav({ items }: { items: NavItem[] }) {
   const link = (it: NavItem) => (
     <li key={it.href}>
       <Link href={it.href} prefetch={false} aria-current={isActive(it) ? "page" : undefined}>
+        {isActive(it) && <motion.span layoutId="nav-pill" className="nav-pill" aria-hidden transition={{ type: "spring", stiffness: 520, damping: 42 }} />}
         <span>{it.label}</span>
         {it.soon ? <span className="soon">Soon</span> : null}
         {it.badge ? <span className="count" aria-label={`${it.badge} waiting`}>{it.badge}</span> : null}

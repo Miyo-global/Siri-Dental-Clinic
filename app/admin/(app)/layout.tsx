@@ -7,8 +7,9 @@ import { audit } from "@/lib/audit";
 import { requireStaff } from "@/lib/admin/guard";
 import { appointmentScope } from "@/lib/crm/scope";
 import { SideMenu, type NavItem } from "../_components/Nav";
-import { SignOut } from "../_components/SignOut";
 import { ThemeToggle } from "../_components/ThemeToggle";
+import { AccountMenu } from "../_components/AccountMenu";
+import { CommandMenu } from "../_components/CommandMenu";
 import { IdleLock } from "../_components/IdleLock";
 
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
@@ -50,6 +51,14 @@ export default async function ShellLayout({ children }: { children: React.ReactN
     { href: "/admin/staff", label: "Staff and roles", group: A, show: can(s.role, "users.manage") },
     { href: "/admin/settings", label: "Site settings", group: A, show: can(s.role, "settings.manage") },
   ];
+  const nav = items.filter((i) => i.show).map(({ show: _show, ...i }) => i);
+  const actions = [
+    can(s.role, "leads.edit") && { href: "/admin/leads/new", label: "New lead" },
+    can(s.role, "patients.edit") && { href: "/admin/patients/new", label: "New patient" },
+    can(s.role, "appointments.edit") && { href: "/admin/appointments/new", label: "New appointment" },
+    can(s.role, "invoices.edit") && { href: "/admin/invoices/new", label: "New invoice" },
+    blog && { href: "/admin/posts/new", label: "New post" },
+  ].filter((a): a is { href: string; label: string } => !!a);
   return (
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
@@ -58,20 +67,16 @@ export default async function ShellLayout({ children }: { children: React.ReactN
           <span className="brand-mark" aria-hidden>S</span>
           <span><strong>Siri Dental</strong><small>Clinic CRM</small></span>
         </Link>
-        <SideMenu items={items.filter((i) => i.show)} />
+        <SideMenu items={nav} />
       </aside>
       <div className="frame">
         <header className="top">
           {can(s.role, "leads.edit") ? <Link href="/admin/leads/new" className="btn primary sm">New lead</Link>
             : can(s.role, "patients.edit") ? <Link href="/admin/patients/new" className="btn primary sm">New patient</Link>
             : blog ? <Link href="/admin/posts/new" className="btn primary sm">New post</Link> : <span />}
+          <CommandMenu items={nav} actions={actions} />
           <ThemeToggle />
-          <div className="who">
-            <span className="who-name">{s.name}</span>
-            <span className="who-role">{ROLE_LABEL[s.role]}</span>
-          </div>
-          <Link href="/admin/account" className="btn ghost sm">My account</Link>
-          <SignOut />
+          <AccountMenu name={s.name} role={ROLE_LABEL[s.role]} />
         </header>
         <IdleLock />
         <main id="main" tabIndex={-1}>{children}</main>

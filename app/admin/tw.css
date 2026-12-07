@@ -1,0 +1,33 @@
+/* Tailwind for the CRM only: theme and utilities, no preflight, so admin.css and the public site keep their own base styles.
+   Layered, so the plain rules in admin.css still win where both set the same property. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../../components/ui";
+@source "./";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* shadcn/ui tokens mapped onto the CRM palette in admin.css. */
+@theme inline {
+  --color-background: var(--canvas);
+  --color-foreground: var(--t1);
+  --color-card: var(--panel);
+  --color-card-foreground: var(--t1);
+  --color-popover: var(--panel);
+  --color-popover-foreground: var(--t1);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--mint);
+  --color-secondary-foreground: var(--side-active-t);
+  --color-muted: var(--hover);
+  --color-muted-foreground: var(--t2);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--t1);
+  --color-destructive: var(--err);
+  --color-border: var(--line);
+  --color-input: var(--line-s);
+  --color-ring: var(--accent);
+  --radius-md: var(--rs);
+  --radius-lg: var(--r);
+}

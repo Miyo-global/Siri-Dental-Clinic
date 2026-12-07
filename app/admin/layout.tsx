@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "./_components/toast";
+import { Motion } from "./_components/Motion";
+import "./tw.css";
 import "./admin.css";
 
 const crm = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-crm" });
@@ -23,7 +25,7 @@ export default async function AdminRootLayout({ children }: { children: React.Re
     // The boot script may add data-theme before React hydrates; that difference is expected.
     <div className={`adm ${crm.variable}`} data-theme={theme} suppressHydrationWarning>
       {!theme && <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />}
-      {children}
+      <Motion>{children}</Motion>
       <Toaster />
     </div>
   );
