@@ -134,7 +134,7 @@ export default async function StaffPage() {
       <section className="card">
         <h2>Role matrix</h2>
         <p className="sub">What each clinic role can do. The server checks these on every action, not only the menu.</p>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Staff table">
           <table className="table matrix">
             <thead><tr><th scope="col">Permission</th>{CLINIC_ROLES.map((r) => <th key={r} scope="col">{ROLE_LABEL[r]}</th>)}</tr></thead>
             <tbody>

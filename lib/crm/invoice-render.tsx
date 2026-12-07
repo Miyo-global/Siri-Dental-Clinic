@@ -93,7 +93,7 @@ export async function renderPdf(id: number | InvoiceView): Promise<Uint8Array> {
   doc.setAuthor(v.clinic.name);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const ink = rgb(0.1, 0.12, 0.14), muted = rgb(0.4, 0.43, 0.46), teal = rgb(0.05, 0.58, 0.53), line = rgb(0.85, 0.87, 0.88);
+  const ink = rgb(0.1, 0.12, 0.14), muted = rgb(0.4, 0.43, 0.46), teal = rgb(0.11, 0.31, 0.85), line = rgb(0.85, 0.87, 0.88);
   const W = 595.28, H = 841.89, M = 40;
   let page = doc.addPage([W, H]);
   let y = H - M;
@@ -139,7 +139,7 @@ export async function renderPdf(id: number | InvoiceView): Promise<Uint8Array> {
   // Items
   const cols = { n: M, desc: M + 22, qty: 330, rate: 395, disc: 450, gst: 490, amt: W - M };
   const head = () => {
-    page.drawRectangle({ x: M, y: y - 5, width: W - 2 * M, height: 18, color: rgb(0.94, 0.97, 0.96) });
+    page.drawRectangle({ x: M, y: y - 5, width: W - 2 * M, height: 18, color: rgb(0.92, 0.95, 0.98) });
     text("#", cols.n + 4, 9, bold); text("Description", cols.desc, 9, bold);
     right("Qty", cols.qty, 9, bold); right("Rate", cols.rate, 9, bold); right("Disc.", cols.disc, 9, bold); right("GST", cols.gst, 9, bold); right("Amount", cols.amt, 9, bold);
     y -= 20;
@@ -207,7 +207,7 @@ export async function renderDocx(id: number | InvoiceView): Promise<Buffer> {
     creator: v.clinic.name, title: `Invoice ${v.number}`,
     styles: { default: { document: { run: { font: "Calibri" } } } },
     sections: [{ children: [
-      P(v.clinic.name, { bold: true, size: 36, color: "0D9488" }),
+      P(v.clinic.name, { bold: true, size: 36, color: "1D4ED8" }),
       ...(v.clinic.legalName !== v.clinic.name ? [P(v.clinic.legalName, { size: 18 })] : []),
       P(v.clinic.address, { size: 18, color: "555555" }),
       P([v.clinic.phone, v.clinic.email].filter(Boolean).join("  |  "), { size: 18, color: "555555" }),
@@ -242,7 +242,7 @@ export async function renderImage(id: number | InvoiceView, format: "png" | "jpg
   // ponytail: row height estimated from description length (~38 chars per line at 22px); measure with satori if it clips.
   const rowsH = v.lines.reduce((h, l) => h + 34 + Math.max(1, Math.ceil(descHsn(l).length / 38)) * 30, 0);
   const height = Math.max(1754, 1150 + rowsH + (v.notes ? 60 + Math.ceil(v.notes.length / 90) * 30 : 0));
-  const c = { ink: "#14181c", muted: "#5f6b73", teal: "#0d9488", line: "#dfe3e5", head: "#eaf5f3" };
+  const c = { ink: "#14181c", muted: "#5f6b73", teal: "#1d4ed8", line: "#dfe3e5", head: "#eaf1fb" };
   const cols = [60, 520, 90, 150, 130, 90, 200];
   const cellStyle = (i: number, bold = false) => ({ display: "flex", width: cols[i] * 0.88, justifyContent: i >= 2 ? "flex-end" : "flex-start", fontWeight: bold ? 700 : 400, paddingRight: 8 });
   const totals: [string, string, boolean][] = [

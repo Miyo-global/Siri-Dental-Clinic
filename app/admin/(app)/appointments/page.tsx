@@ -123,7 +123,7 @@ async function TodayQueue({ s, today, branchId, doctorId, editable }: Ctx) {
         <div className="card kpi"><span className="eyebrow">Finished</span><strong>{cols[3]!.items.length}</strong><span className="meta">Visits done today</span></div>
         <div className="card kpi"><span className="eyebrow">No-shows and cancelled</span><strong>{off.length}</strong><span className="meta">Today</span></div>
       </section>
-      <div className={`kanban ${css.queue}`}>
+      <div className={`kanban ${css.queue}`} tabIndex={0} role="region" aria-label="Appointments by status">
         {cols.map((c) => (
           <section key={c.id} className="col" aria-labelledby={`q-${c.id}`}>
             <h2 id={`q-${c.id}`}>{c.title}<span className="count">{c.items.length}</span></h2>

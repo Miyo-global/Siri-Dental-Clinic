@@ -7,7 +7,7 @@ export const esc = (s: string | null | undefined) =>
 const FONTS = "https://fonts.googleapis.com/css2?family=Fraunces:opsz,SOFT,wght@9..144,0..100,500..700&family=Figtree:wght@400;500;600;700&display=swap";
 
 const CSS = `
-:root{--canvas:#EEF4F2;--panel:#F8FBFA;--deep:#0E3B3A;--deep-2:#14504E;--accent:#C8506A;--mint:#9ED6C8;--t1:#0F2423;--t2:#46625F;--line:#7FA9A2;--r:22px}
+:root{--canvas:#EEF4F2;--panel:#F8FBFA;--deep:#0E3B3A;--deep-2:#14504E;--accent:#1D4ED8;--mint:#9ED6C8;--t1:#0F2423;--t2:#46625F;--line:#7FA9A2;--r:22px}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--t1);font:400 17px/1.65 "Figtree",system-ui,sans-serif}
 img,iframe{max-width:100%;display:block;border:0}

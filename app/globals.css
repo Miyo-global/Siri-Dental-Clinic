@@ -1,6 +1,6 @@
 :root{
   --canvas:#EEF4F2;--panel:#F8FBFA;--deep:#0E3B3A;--deep-2:#14504E;
-  --accent:#C04A64;--accent-hover:#A93A54;--accent-muted:#9ED6C8;
+  --accent:#1D4ED8;--accent-hover:#1E40AF;--accent-muted:#9ED6C8;
   --text-secondary:#46625F;--text-primary:#0F2423;--line:#7FA9A2;
   --ease:cubic-bezier(.22,.61,.36,1);--ease-out:cubic-bezier(.16,1,.3,1);
   --display:var(--font-display),Georgia,serif;--body:var(--font-body),system-ui,sans-serif;--mono:var(--font-mono),ui-monospace,monospace;

@@ -49,7 +49,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         <section className="card">
           <h2>Leads by source</h2>
           {bySource.length ? (
-            <div className="table-wrap"><table className="table">
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Report table"><table className="table">
               <thead><tr><th scope="col">Source</th><th scope="col" className="num">Leads</th><th scope="col" className="num">Became patients</th><th scope="col" className="num">Conversion</th></tr></thead>
               <tbody>{bySource.map((r) => (
                 <tr key={r.source}><td>{sourceLabel(r.source)}</td><td className="num">{r.n}</td><td className="num">{r.won}</td><td className="num">{r.n ? Math.round((r.won / r.n) * 100) : 0}%</td></tr>
