@@ -536,3 +536,21 @@ body:has(.adm[data-theme="dark"]) { background: #0B1210; }
 .adm .jump a { flex: none; padding: 6px 12px; border: 1px solid var(--line-s); border-radius: 999px; background: var(--panel); color: var(--t1); text-decoration: none; font-size: 14px; }
 .adm .jump a:hover { background: var(--hover); }
 .adm [id$="-h"] { scroll-margin-top: 64px; }
+
+/* Login: brand panel with the role list beside the form */
+.adm .auth-split { grid-template-columns: minmax(0, 460px) minmax(0, 440px); gap: 0; align-items: stretch; place-content: center; }
+.adm .auth-split > .auth-card { border-radius: 0 var(--r) var(--r) 0; align-content: center; }
+.adm .auth-brand { background: var(--side, #0B2A26); color: #E8F3F0; padding: 32px; border-radius: var(--r) 0 0 var(--r); display: grid; gap: 12px; align-content: start; }
+.adm .auth-brand h2 { color: #fff; font-size: 22px; margin: 8px 0 0; }
+.adm .auth-brand p { color: #C5DAD5; margin: 0; font-size: 15px; }
+.adm .auth-logo { display: flex; align-items: center; gap: 10px; font-weight: 700; color: #fff !important; font-size: 17px !important; }
+.adm .auth-logo small { font: 500 11px/1 var(--fm, monospace); letter-spacing: .12em; text-transform: uppercase; color: #9FC2BA; }
+.adm .auth-roles { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.adm .auth-roles li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid rgb(255 255 255 / .1); font-size: 14px; }
+.adm .auth-roles strong { color: #fff; font-weight: 600; }
+.adm .auth-roles span { color: #C5DAD5; }
+@media (max-width: 900px) {
+  .adm .auth-split { grid-template-columns: minmax(0, 440px); }
+  .adm .auth-split > .auth-card { border-radius: var(--r) var(--r) 0 0; order: -1; }
+  .adm .auth-brand { border-radius: 0 0 var(--r) var(--r); }
+}
