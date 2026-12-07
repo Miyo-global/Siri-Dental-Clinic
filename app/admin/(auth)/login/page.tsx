@@ -11,7 +11,7 @@ const ROLE_HINT: [Role, string][] = [
   ["doctor", "Their own patients, visits and notes"],
   ["assistant", "Patients of their branch, chairside"],
   ["marketing", "Leads, campaigns, reports and the blog"],
-  ["support", "Streamline OS team, read only, logged"],
+  ["support", "Read-only help desk, every page logged"],
   ["editor", "Publishes and manages the blog"],
   ["reviewer", "Checks posts before they go live"],
   ["writer", "Drafts blog posts"],
@@ -35,7 +35,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </ul>
       </aside>
       <div className="card narrow auth-card">
-        <p className="eyebrow">Siri Dental Streamline OS</p>
+        <p className="eyebrow">Siri Dental CRM</p>
         <h1>Sign in</h1>
         {sp.expired && <p className="banner tone-info" role="status"><span aria-hidden>i</span>Your session ended. Please sign in again.</p>}
         {sp.idle && <p className="banner tone-info" role="status"><span aria-hidden>i</span>You were signed out after 15 minutes without activity.</p>}

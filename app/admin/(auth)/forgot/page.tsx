@@ -6,7 +6,7 @@ export default function ForgotPage() {
   return (
     <main id="main" className="center-page">
       <div className="card narrow auth-card">
-        <p className="eyebrow">Siri Dental Streamline OS</p>
+        <p className="eyebrow">Siri Dental CRM</p>
         <h1>Forgot password</h1>
         <ForgotForm />
       </div>

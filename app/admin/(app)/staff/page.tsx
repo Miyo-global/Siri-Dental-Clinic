@@ -144,7 +144,7 @@ export default async function StaffPage() {
             </tbody>
           </table>
         </div>
-        <p className="meta">Doctors and assistants see only their own patients: a doctor sees patients assigned to them, an assistant sees patients of their branches. Streamline OS support is read only and every page they open is logged.</p>
+        <p className="meta">Doctors and assistants see only their own patients: a doctor sees patients assigned to them, an assistant sees patients of their branches. Support is read only and every page they open is logged.</p>
       </section>
     </>
   );

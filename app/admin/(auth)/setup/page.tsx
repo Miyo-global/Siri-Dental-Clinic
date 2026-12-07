@@ -13,7 +13,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   return (
     <main id="main" className="center-page">
       <div className="card narrow auth-card">
-        <p className="eyebrow">Siri Dental Streamline OS</p>
+        <p className="eyebrow">Siri Dental CRM</p>
         <h1>{n === 0 ? "Create the first admin" : "Accept your invite"}</h1>
         <p className="sub">
           {n === 0
