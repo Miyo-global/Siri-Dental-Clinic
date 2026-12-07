@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Inter } from "next/font/google";
 import { Toaster } from "./_components/toast";
 import { Motion } from "./_components/Motion";
 import "./tw.css";
 import "./admin.css";
 
-const crm = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-crm" });
+const crm = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap", variable: "--font-crm" });
 
 export const metadata: Metadata = {
   title: { default: "Siri Dental CRM", template: "%s | Siri Dental CRM" },
