@@ -39,6 +39,14 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
   const pages = Math.max(1, Math.ceil(n / PER));
   const qs = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v && k !== "page") as [string, string][]).toString();
   const pageHref = (p: number) => `/admin/posts?${qs ? `${qs}&` : ""}page=${p}`;
+  // Status quick filters keep every other filter and drop the page number.
+  const statusHref = (st: string) => {
+    const q = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v && k !== "page" && k !== "status") as [string, string][]);
+    if (st) q.set("status", st);
+    const str = q.toString();
+    return str ? `/admin/posts?${str}` : "/admin/posts";
+  };
+  const curStatus = sp.status && sp.status in STATUS ? sp.status : "";
   const bulk = [
     can(s.role, "post.unpublish") && <option key="a" value="archive">Archive</option>,
     can(s.role, "post.edit_any") && <option key="d" value="draft">Move to draft</option>,
@@ -46,9 +54,16 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
   ].filter(Boolean);
 
   return (
-    <>
-      <PageHead eyebrow="Content" title="All posts" sub={`${n} post${n === 1 ? "" : "s"}`} actions={<Link href="/admin/posts/new" className="btn primary">New post</Link>} />
-      <form className="filters card" role="search" aria-label="Filter posts">
+    <div className="studio studio-list">
+      <PageHead eyebrow="Blog studio" title="All posts" sub={`${n} post${n === 1 ? "" : "s"}`} actions={<Link href="/admin/posts/new" className="btn primary">New post</Link>} />
+      <nav className="studio-status" aria-label="Filter by status">
+        {[["", "All"], ...Object.entries(STATUS).map(([k, v]) => [k, v.label])].map(([k, label]) => (
+          <Link key={k || "all"} href={statusHref(k)} aria-current={curStatus === k ? "page" : undefined}>
+            {k && <span aria-hidden className={`studio-dot tone-${STATUS[k].tone}`} />}{label}
+          </Link>
+        ))}
+      </nav>
+      <form className="filters card studio-filters" role="search" aria-label="Filter posts">
         <label className="field"><span>Search titles</span><input name="q" type="search" defaultValue={sp.q} /></label>
         <label className="field"><span>Status</span>
           <select name="status" defaultValue={sp.status || ""}><option value="">Any</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
@@ -62,7 +77,7 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
         <button className="btn">Apply</button>
         {qs && <Link className="btn ghost" href="/admin/posts">Clear</Link>}
       </form>
-      <div className="views">
+      {(saved.length > 0 || qs) && <div className="views">
         <span className="eyebrow">Saved views</span>
         {saved.map((v) => (
           <span key={v.name} className="chip">
@@ -78,9 +93,23 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
             <button className="btn sm">Save view</button>
           </ActionForm>
         )}
-      </div>
+      </div>}
       {rows.length === 0 ? (
-        <div className="card"><Empty title={qs ? "No posts match these filters" : "No posts yet"}>{qs ? <Link href="/admin/posts">Clear filters</Link> : <Link href="/admin/posts/new">Write the first post</Link>}</Empty></div>
+        qs || n > 0 ? (
+          <div className="card"><Empty title="No posts match these filters">Try a different status or search, or <Link href="/admin/posts">clear the filters</Link>.</Empty></div>
+        ) : (
+          <section className="card studio-empty" aria-labelledby="studio-empty-h">
+            <p className="eyebrow">Blog studio</p>
+            <h2 id="studio-empty-h">No posts yet</h2>
+            <p className="sub">Articles you write here go to a medical reviewer before they appear on the clinic&apos;s blog. Once a post has a title, it saves on its own every few seconds.</p>
+            <ol className="studio-steps">
+              <li><strong>Write</strong><span>Add a title, the article and a cover image.</span></li>
+              <li><strong>Review</strong><span>Send it to review. A medical reviewer checks the facts.</span></li>
+              <li><strong>Publish</strong><span>An editor publishes it now or schedules a date.</span></li>
+            </ol>
+            <p><Link href="/admin/posts/new" className="btn primary">Write the first post</Link></p>
+          </section>
+        )
       ) : (
         <ActionForm action={bulkPosts} success="Done." confirm="Apply this action to the selected posts?">
           {bulk.length > 0 && (
@@ -90,18 +119,18 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
             </div>
           )}
           <div className="table-wrap card flush">
-            <table className="table">
+            <table className="table studio-table">
               <thead><tr>{bulk.length > 0 && <th scope="col"><span className="sr-only">Select</span></th>}<th scope="col">Title</th><th scope="col">Status</th><th scope="col">Category</th><th scope="col">Author</th><th scope="col">SEO</th><th scope="col">Updated</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
                     {bulk.length > 0 && <td><input type="checkbox" name="ids" value={r.id} aria-label={`Select ${r.title}`} /></td>}
-                    <td><Link href={`/admin/posts/${r.id}`} className="strong">{r.title}</Link><div className="meta">/blogs/{r.slug}</div></td>
-                    <td><StatusBadge status={r.status} /></td>
-                    <td>{r.cat || "None"}</td>
-                    <td>{r.author || "None"}</td>
-                    <td><span className={`score ${r.seoScore >= 80 ? "good" : "low"}`}>{r.seoScore}</span></td>
-                    <td className="meta">{formatIst(r.updatedAt)}</td>
+                    <td className="studio-title"><Link href={`/admin/posts/${r.id}`} className="strong">{r.title}</Link><div className="meta">/blogs/{r.slug}</div></td>
+                    <td data-label="Status"><StatusBadge status={r.status} /></td>
+                    <td data-label="Category">{r.cat || <span className="meta">None</span>}</td>
+                    <td data-label="Author">{r.author || <span className="meta">None</span>}</td>
+                    <td data-label="SEO"><span className={`score ${r.seoScore >= 80 ? "good" : "low"}`}><span className="sr-only">SEO score </span>{r.seoScore}</span></td>
+                    <td data-label="Updated" className="meta">{formatIst(r.updatedAt)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -116,6 +145,6 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
           {page < pages ? <Link className="btn sm" href={pageHref(page + 1)}>Next</Link> : <span />}
         </nav>
       )}
-    </>
+    </div>
   );
 }

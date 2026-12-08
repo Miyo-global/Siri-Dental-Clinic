@@ -68,7 +68,7 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
   const [slash, setSlash] = useState<{ x: number; y: number } | null>(null);
   const [imgOpen, setImgOpen] = useState(false);
   const [link, setLinkDlg] = useState<{ href: string; text: string; newTab: boolean; editing: boolean; hasSelection: boolean } | null>(null);
-  const [tab, setTab] = useState<"seo" | "details" | "comments">("seo");
+  const [tab, setTab] = useState<"seo" | "details" | "comments">("details");
   const [busy, start] = useTransition();
   const dataRef = useRef(d);
   const idRef = useRef(id);
@@ -331,12 +331,14 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
   };
 
   return (
-    <div className="editor">
+    <div className="editor studio-ed">
       <div className="ed-bar">
-        <nav aria-label="Breadcrumb" className="crumbs"><Link href="/admin/posts">Posts</Link><span aria-hidden>›</span><span>{d.title || "New post"}</span></nav>
-        <span className={`badge tone-${status.tone}`}><span aria-hidden>{status.icon}</span>{status.label}</span>
-        <span className={`save-state s-${state}`} role="status" aria-live="polite">{stateLabel[state]}</span>
-        <span className="meta">{words} words · {readTime(words)} min read</span>
+        <div className="studio-bar-info">
+          <nav aria-label="Breadcrumb" className="crumbs"><Link href="/admin/posts">Posts</Link><span aria-hidden>›</span><span>{d.title || "New post"}</span></nav>
+          <span className={`badge tone-${status.tone}`}><span aria-hidden>{status.icon}</span>{status.label}</span>
+          <span className={`save-state s-${state}`} role="status" aria-live="polite">{stateLabel[state]}</span>
+          <span className="meta studio-words">{words} words · {readTime(words)} min read</span>
+        </div>
         <div className="ed-actions">
           {id && <Link className="btn sm ghost" href={`/admin/posts/${id}/history`}>History</Link>}
           {id && <Link className="btn sm ghost" href={`/admin/posts/${id}/preview`} target="_blank">Preview</Link>}
@@ -357,7 +359,7 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
 
       <div className="ed-cols">
         <aside className="ed-outline" aria-label="Outline">
-          <details open>
+          <details>
             <summary>Outline <span className="meta">{outline.length} sections</span></summary>
             {outline.length ? (
               <ol>
@@ -403,7 +405,7 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
 
         <aside className="ed-side" aria-label="Post settings">
           <div className="tabs" role="tablist">
-            {(["seo", "details", "comments"] as const).map((t) => (
+            {(["details", "seo", "comments"] as const).map((t) => (
               <button key={t} role="tab" type="button" id={`tab-${t}`} aria-selected={tab === t} aria-controls={`pane-${t}`} onClick={() => setTab(t)}>
                 {t === "seo" ? `SEO ${score}` : t === "details" ? "Details" : `Comments ${comments.filter((c) => !c.resolved).length}`}
               </button>

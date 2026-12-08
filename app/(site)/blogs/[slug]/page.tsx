@@ -4,6 +4,7 @@ import { BlogShell } from "@/components/BlogShell";
 import { JsonLd } from "@/components/JsonLd";
 import { Cover } from "@/components/Cover";
 import { PostCard } from "@/components/PostCard";
+import { CtaBand } from "@/components/BlogIndexView";
 import { getPublishedPost, relatedPosts } from "@/lib/content";
 import { db, schema } from "@/lib/db";
 import { and, eq, lte, sql } from "drizzle-orm";
@@ -82,14 +83,14 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
     <BlogShell progress bodyClass="has-mbar">
       <JsonLd data={ld} />
       <article>
-        <header className="post-head">
+        <header className="post-head blog-post-head">
           <nav aria-label="Breadcrumb" className="crumbs mono">
             <ol>{crumbs.slice(0, -1).map((c) => <li key={c.path}><a href={c.path}>{c.name}</a></li>)}<li aria-current="page" className="sr">{p.title}</li></ol>
           </nav>
           <p className="eyebrow" style={{ marginTop: 22 }}>{p.eyebrow || p.category?.name || "Blog"}</p>
           <h1>{p.title}</h1>
           {p.deck ? <p className="dek">{p.deck}</p> : null}
-          <div className="byline mono">
+          <div className="byline blog-byline mono">
             {p.author ? <span>By {who(p.author)}</span> : <span>Siri Dental team</span>}
             {p.reviewer ? <span>{isOrgAuthor(p.reviewer.name) ? "Reviewed by " : "Medically reviewed by "}{who(p.reviewer)}</span> : null}
             <span>Published <time dateTime={day(p.publishedAt)}>{nice(p.publishedAt)}</time></span>
@@ -97,17 +98,20 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
             <span>{p.readTime} min read</span>
           </div>
         </header>
-        <figure className="hero-cover">
+        <figure className="hero-cover blog-hero-cover">
           <Cover image={p.coverImage} alt={p.coverAlt} glyph={p.coverGlyph} categorySlug={p.category?.slug} priority sizes="(max-width: 1180px) 100vw, 1180px" />
           {p.coverImage && p.coverAlt ? <figcaption className="sr">{p.coverAlt}</figcaption> : null}
         </figure>
         {toc ? <nav className="toc-mobile" aria-label="On this page (mobile)"><details><summary>On this page</summary>{toc}</details></nav> : null}
-        <div className="post-layout">
-          {toc ? <aside className="toc" aria-label="On this page"><p className="mono">On this page</p>{toc}</aside> : null}
-          <div className="article">
+        <div className="post-layout blog-post-layout">
+          {toc ? <aside className="toc blog-toc" aria-label="On this page"><p className="mono">On this page</p>{toc}</aside> : null}
+          <div className="article blog-article">
             <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
-            <aside className="cta-inline" aria-label="Book a visit">
-              <p>Want a dentist to look at your own teeth?</p>
+            <aside className="cta-inline blog-cta-inline" aria-label="Book a visit">
+              <div>
+                <p>Want a dentist to look at your own teeth?</p>
+                <span>A calm check-up, with the cost explained before anything starts.</span>
+              </div>
               <a className="btn btn-primary" href={BUSINESS.whatsapp} rel="noopener noreferrer">Book a calm check-up</a>
             </aside>
             {faq.length ? (
@@ -123,8 +127,14 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
                 <ol>{sources.map((s) => <li key={s.url}><a href={s.url} rel="noopener noreferrer" target="_blank">{s.title || s.url}</a></li>)}</ol>
               </section>
             ) : null}
+            {p.reviewer ? (
+              <p className="blog-reviewed">
+                <span className="blog-reviewed-mark" aria-hidden="true">&#10003;</span>
+                <span>{isOrgAuthor(p.reviewer.name) ? "Reviewed by " : "Medically reviewed by "}{who(p.reviewer)}{p.reviewedAt ? <> on <time dateTime={day(p.reviewedAt)}>{nice(p.reviewedAt)}</time></> : null}.</span>
+              </p>
+            ) : null}
             {person ? (
-              <section className="author-box" aria-labelledby="ab-h">
+              <section className="author-box blog-author-box" aria-labelledby="ab-h">
                 <div className="av" aria-hidden="true">{person.name.replace(/^Dr\.?\s*/, "").slice(0, 1)}</div>
                 <div>
                   <p className="eyebrow">{person.isSample ? "About the author (sample profile)" : "About the author"}</p>
@@ -133,8 +143,13 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
                 </div>
               </section>
             ) : null}
-            {p.tags.length ? <p className="mono" style={{ marginTop: "2em" }}>Topics: {p.tags.map((t, i) => <span key={t.slug}>{i ? ", " : ""}<a href={`/blogs/tag/${t.slug}`}>{t.name}</a></span>)}</p> : null}
-            <div className="share" aria-label="Share this article" role="group">
+            {p.tags.length ? (
+              <nav className="blog-topics" aria-label="Topics">
+                <span className="mono">Topics</span>
+                <ul>{p.tags.map((t) => <li key={t.slug}><a href={`/blogs/tag/${t.slug}`}>{t.name}</a></li>)}</ul>
+              </nav>
+            ) : null}
+            <div className="share blog-share" aria-label="Share this article" role="group">
               <span className="mono">Share</span>
               <a href={`https://wa.me/?text=${encodeURIComponent(p.title + " ")}${share}`} rel="noopener noreferrer" target="_blank">WhatsApp</a>
               <a href={`https://www.facebook.com/sharer/sharer.php?u=${share}`} rel="noopener noreferrer" target="_blank">Facebook</a>
@@ -145,10 +160,15 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         </div>
       </article>
       {related.length ? (
-        <section className="related" aria-labelledby="rel-h">
-          <div className="wrap"><h2 id="rel-h">Keep reading</h2><div className="grid">{related.map((r) => <PostCard key={r.id} post={r} />)}</div></div>
+        <section className="related blog-related" aria-labelledby="rel-h">
+          <div className="wrap">
+            <div className="blog-related-head"><h2 id="rel-h">Keep reading</h2><a href="/blogs">All posts</a></div>
+            <div className="grid blog-grid">{related.map((r) => <PostCard key={r.id} post={r} />)}</div>
+          </div>
         </section>
       ) : null}
+      <CtaBand />
+      <div style={{ height: 80 }} />
       <div className="mbar" role="group" aria-label="Quick actions">
         <a className="btn btn-primary" href={BUSINESS.whatsapp} rel="noopener noreferrer">Book a visit</a>
         <a className="btn btn-ghost" href={BUSINESS.whatsapp} rel="noopener noreferrer">WhatsApp</a>

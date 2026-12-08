@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BlogShell } from "@/components/BlogShell";
-import { CategoryChips, CtaBand, PostGrid } from "@/components/BlogIndexView";
+import { BlogEmpty, CategoryChips, CtaBand, PostGrid } from "@/components/BlogIndexView";
 import { JsonLd } from "@/components/JsonLd";
 import { getCategories, getCategory, listPublished } from "@/lib/content";
 import { breadcrumbJsonLd, buildMetadata } from "@/lib/seo";
@@ -30,8 +30,8 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
         { "@context": "https://schema.org", "@type": "CollectionPage", name: `${c.name} articles`, url: absUrl(`/blogs/category/${c.slug}`), inLanguage: "en-IN", isPartOf: { "@id": absUrl("/blogs#blog") }, description: c.metaDescription || c.description },
         breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Blog", path: "/blogs" }, { name: c.name, path: `/blogs/category/${c.slug}` }]),
       ]} />
-      <section className="intro" aria-labelledby="cat-h1">
-        <nav aria-label="Breadcrumb" className="crumbs mono" style={{ marginBottom: 20 }}>
+      <section className="intro blog-intro" aria-labelledby="cat-h1">
+        <nav aria-label="Breadcrumb" className="crumbs blog-crumbs mono" style={{ marginBottom: 20 }}>
           <ol style={{ justifyContent: "flex-start" }}><li><a href="/">Home</a></li><li><a href="/blogs">Blog</a></li><li aria-current="page">{c.name}</li></ol>
         </nav>
         <p className="eyebrow">{c.eyebrow || "Category"}</p>
@@ -39,9 +39,11 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
         <p className="lede">{c.intro || c.description}</p>
         <CategoryChips cats={cats} current={c.slug} />
       </section>
-      <div className="posts">
+      <div className="posts blog-posts">
         {data.items.length ? <PostGrid posts={data.items} heading={`${c.name} posts`} /> : (
-          <div className="empty"><h2>Nothing here yet.</h2><p>We have not published a {c.name.toLowerCase()} post yet. <a href="/blogs">See all posts</a>.</p></div>
+          <BlogEmpty title={`${c.name} guides are on the way.`}>
+            <p>We have not published a {c.name.toLowerCase()} post yet. You can <a href="/blogs">see all posts</a>, or start with the links below.</p>
+          </BlogEmpty>
         )}
       </div>
       <CtaBand />

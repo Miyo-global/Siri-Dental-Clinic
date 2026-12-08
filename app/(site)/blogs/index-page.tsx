@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { BlogShell } from "@/components/BlogShell";
-import { CategoryChips, CtaBand, Featured, Pager, PostGrid, SearchBox, TipsSignup } from "@/components/BlogIndexView";
+import { BlogEmpty, CategoryChips, CtaBand, Featured, Pager, PostGrid, SearchBox, TipsSignup } from "@/components/BlogIndexView";
 import { JsonLd } from "@/components/JsonLd";
 import { getCategories, listPublished } from "@/lib/content";
 import { absUrl } from "@/lib/site";
@@ -18,16 +18,18 @@ export async function BlogIndex({ page }: { page: number }) {
           blogPost: data.items.map((p) => ({ "@type": "BlogPosting", headline: p.title, url: absUrl(`/blogs/${p.slug}`), datePublished: p.publishedAt?.toISOString() })) },
         breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Blog", path: "/blogs" }]),
       ]} />
-      <section className="intro" aria-labelledby="blog-h1">
+      <section className="intro blog-intro" aria-labelledby="blog-h1">
         <p className="eyebrow">Blog</p>
         <h1 id="blog-h1">Calm answers to your <em>dental</em> questions.</h1>
         <p className="lede">Plain-language guides from the Siri Dental team, reviewed by our dentists. What really happens in the chair, what it costs, and how to feel less nervous about it.{page > 1 ? ` Page ${page} of ${data.pages}.` : ""}</p>
         <SearchBox />
         <CategoryChips cats={cats} />
       </section>
-      <div className="posts">
+      <div className="posts blog-posts">
         {data.items.length === 0 ? (
-          <div className="empty"><h2>New posts are on the way.</h2><p>Our dentists are writing the first guides now. Check back soon.</p></div>
+          <BlogEmpty eyebrow="First guides coming soon" title="Our dentists are writing the first guides.">
+            <p>Soon you will find plain answers here about root canals, braces, implants, children&apos;s teeth and feeling calm in the chair. Until then, these are good places to start.</p>
+          </BlogEmpty>
         ) : (
           <>
             {showFeature ? <Featured post={first} /> : null}
