@@ -31,8 +31,10 @@ export default async function History({ params, searchParams }: { params: Promis
   const parts = sel ? diffWords(`${sel.title}\n\n${blockText(sel.bodyHtml)}`, `${p.title}\n\n${blockText(p.bodyHtml)}`) : [];
   const changed = parts.some((x) => x.type !== "same");
   return (
-    <>
-      <PageHead eyebrow="Version history" title={p.title} actions={<Link className="btn" href={`/admin/posts/${id}`}>Back to editor</Link>} />
+    <div className="studio studio-history">
+      <PageHead eyebrow="Version history" title={p.title}
+        sub={revs.length ? `${revs.length === 100 ? "The latest 100" : revs.length} saved version${revs.length === 1 ? "" : "s"}. Pick one to compare it with the current text.` : undefined}
+        actions={<><Link className="btn" href={`/admin/posts/${id}`}>Back to editor</Link><Link className="btn ghost" href={`/admin/posts/${id}/preview`}>Preview</Link></>} />
       {!revs.length ? <div className="card"><Empty title="No saved versions yet">Versions are kept every few minutes while you write, and each time you press Save.</Empty></div> : (
         <div className="history">
           <nav className="card versions" aria-label="Versions">
@@ -47,9 +49,12 @@ export default async function History({ params, searchParams }: { params: Promis
               ))}
             </ol>
           </nav>
-          <section className="card">
+          <section className="card studio-diff-card">
             <div className="row between">
-              <h2>Changes since this version</h2>
+              <div>
+                <h2>Changes since this version</h2>
+                {sel && <p className="meta">{formatIst(sel.createdAt)} · {sel.who || "Unknown"}</p>}
+              </div>
               {sel && (
                 <ActionForm action={restoreRevision} success="Version restored." confirm="Restore this version? The current text is saved as a version first." redirectTo={`/admin/posts/${id}`}>
                   <input type="hidden" name="id" value={id} />
@@ -65,6 +70,6 @@ export default async function History({ params, searchParams }: { params: Promis
           </section>
         </div>
       )}
-    </>
+    </div>
   );
 }

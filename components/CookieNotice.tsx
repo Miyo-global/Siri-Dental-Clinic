@@ -10,7 +10,7 @@ export function CookieNotice() {
   if (!needed || dismissed) return null;
   return (
     <div className="cookie" role="region" aria-label="Cookie notice">
-      <span>We only use essential cookies. No tracking, no ads. <a href="/privacy">Privacy</a></span>
+      <span>We use essential cookies and Google Analytics to see how the site is used. No ads. <a href="/privacy">Privacy</a></span>
       <button className="btn btn-primary" type="button" onClick={() => { localStorage.setItem("sd-cookie-ok", "1"); setDismissed(true); }}>Got it</button>
     </div>
   );

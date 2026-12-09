@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BlogShell } from "@/components/BlogShell";
-import { PostGrid } from "@/components/BlogIndexView";
+import { BlogEmpty, CtaBand, PostGrid } from "@/components/BlogIndexView";
 import { JsonLd } from "@/components/JsonLd";
 import { getAuthor, listPublished } from "@/lib/content";
 import { authorJsonLd, authorName, breadcrumbJsonLd, buildMetadata, isOrgAuthor } from "@/lib/seo";
@@ -38,8 +38,8 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
         { "@context": "https://schema.org", "@type": "ProfilePage", url: absUrl(`/blogs/author/${a.slug}`), inLanguage: "en-IN", mainEntity: authorJsonLd(a) },
         breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Blog", path: "/blogs" }, { name: v.name, path: `/blogs/author/${a.slug}` }]),
       ]} />
-      <section className="intro" aria-labelledby="au-h1">
-        <nav aria-label="Breadcrumb" className="crumbs mono" style={{ marginBottom: 20 }}>
+      <section className="intro blog-intro" aria-labelledby="au-h1">
+        <nav aria-label="Breadcrumb" className="crumbs blog-crumbs mono" style={{ marginBottom: 20 }}>
           <ol style={{ justifyContent: "flex-start" }}><li><a href="/">Home</a></li><li><a href="/blogs">Blog</a></li><li aria-current="page">{v.name}</li></ol>
         </nav>
         <p className="eyebrow">{v.org ? "Editorial team" : a.isSample ? "Sample profile, fictional dentist" : "Author and medical reviewer"}</p>
@@ -51,9 +51,15 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
               {a.bio ? <p style={{ marginTop: 18, maxWidth: "60ch" }}>{a.bio}</p> : null}
             </>}
       </section>
-      <div className="posts">
-        {data.items.length ? <PostGrid posts={data.items} heading={`Articles by ${v.name}`} /> : <div className="empty"><h2>No articles yet.</h2><p><a href="/blogs">Browse the blog</a>.</p></div>}
+      <div className="posts blog-posts">
+        {data.items.length ? <PostGrid posts={data.items} heading={`Articles by ${v.name}`} /> : (
+          <BlogEmpty title="No articles yet.">
+            <p>Articles by {v.name} will appear here once they are published. Meanwhile you can <a href="/blogs">browse the blog</a>.</p>
+          </BlogEmpty>
+        )}
       </div>
+      <CtaBand />
+      <div style={{ height: 80 }} />
     </BlogShell>
   );
 }

@@ -4,12 +4,12 @@ const r2Hosts = ["pub-4e18e8c56be94477b7a62134d92afad8.r2.dev", "media.siridenta
 
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
   // Google Fonts only for the admin preview frame (a sandboxed srcdoc cannot load the self-hosted next/font files).
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  `img-src 'self' data: blob: ${r2Hosts.map((h) => `https://${h}`).join(" ")}`,
+  `img-src 'self' data: blob: https://*.google-analytics.com https://www.googletagmanager.com ${r2Hosts.map((h) => `https://${h}`).join(" ")}`,
   "font-src 'self' https://fonts.gstatic.com",
-  `connect-src 'self' https://*.r2.cloudflarestorage.com`,
+  `connect-src 'self' https://*.r2.cloudflarestorage.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com`,
   "media-src 'self' blob:", // the home hero video is buffered into a blob URL
   "frame-src https://www.youtube-nocookie.com https://player.vimeo.com",
   "frame-ancestors 'none'",

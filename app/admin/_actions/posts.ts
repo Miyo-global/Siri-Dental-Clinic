@@ -6,6 +6,7 @@ import { db, schema } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { can, canEditPost, PermissionError } from "@/lib/permissions";
 import { sanitizeBody } from "@/lib/sanitize";
+import { htmlBlocks } from "@/lib/html-block";
 import { seoScore } from "@/lib/seo-score";
 import { isValidSlug, slugify } from "@/lib/slug";
 import { readTime, wordCount } from "@/lib/text";
@@ -57,6 +58,11 @@ async function editable(s: StaffSession, id: number) {
   return p;
 }
 
+/** Only owner/admin may add, change or remove custom HTML blocks; other roles keep them as they are. */
+function guardHtmlBlocks(s: StaffSession, next: string, prev: string | null | undefined) {
+  if (!can(s.role, "post.custom_html") && JSON.stringify(htmlBlocks(next)) !== JSON.stringify(htmlBlocks(prev))) throw new UserError("Only admins can add, change or remove custom HTML blocks.");
+}
+
 async function syncTags(postId: number, names: string[]) {
   const wanted = [...new Map(names.map((n) => [slugify(n), n.trim()])).entries()].filter(([slug]) => slug);
   if (wanted.length) {
@@ -97,6 +103,7 @@ export async function savePost(input: PostInputT, opts: { explicit?: boolean; no
     const words = wordCount(body);
     const { score } = seoScore({ ...d, bodyHtml: body });
     const existing = d.id ? await editable(s, d.id) : null;
+    guardHtmlBlocks(s, body, existing?.bodyHtml);
 
     const clash = await db().select({ id: posts.id }).from(posts)
       .where(existing ? and(eq(posts.slug, d.slug), ne(posts.id, existing.id)) : eq(posts.slug, d.slug));
@@ -283,6 +290,7 @@ export async function restoreRevision(fd: FormData) {
     await writeRevision(s, p, `Before restoring version #${rev.id}`);
     const snap = (rev.snapshot || {}) as Partial<PostRow>;
     const body = sanitizeBody(rev.bodyHtml);
+    guardHtmlBlocks(s, body, p.bodyHtml);
     const words = wordCount(body);
     const [row] = await db().update(posts).set({
       title: rev.title, bodyHtml: body, bodyJson: rev.bodyJson, wordCount: words, readTime: readTime(words),

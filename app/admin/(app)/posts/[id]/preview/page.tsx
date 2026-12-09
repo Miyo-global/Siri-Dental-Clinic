@@ -17,19 +17,19 @@ export default async function Preview({ params }: { params: Promise<{ id: string
   const doc = await previewHtml(s, id);
   if (!doc) notFound();
   return (
-    <>
+    <div className="studio studio-preview">
       <PageHead eyebrow="Multi-device preview" title={doc.title} sub="Shows the last saved version. Save in the editor to refresh."
-        actions={<><Link className="btn" href={`/admin/posts/${id}`}>Back to editor</Link><a className="btn ghost" href={`/admin/posts/${id}/preview/frame`} target="_blank">Open full page</a></>} />
+        actions={<><Link className="btn" href={`/admin/posts/${id}`}>Back to editor</Link><a className="btn ghost" href={`/admin/posts/${id}/preview/frame`} target="_blank" rel="noopener">Open full page</a></>} />
       <div className="devices">
         {SIZES.map((sz) => (
           <figure key={sz.w} className="device">
-            <figcaption className="meta">{sz.label}</figcaption>
+            <figcaption className="studio-device-cap"><span aria-hidden className="studio-dots"><i /><i /><i /></span>{sz.label}</figcaption>
             <div className="device-clip" style={{ width: sz.w * sz.f, height: H * sz.f }}>
               <iframe title={`Preview at ${sz.label}`} srcDoc={doc.html} sandbox="" width={sz.w} height={H} style={{ transform: `scale(${sz.f})` }} />
             </div>
           </figure>
         ))}
       </div>
-    </>
+    </div>
   );
 }

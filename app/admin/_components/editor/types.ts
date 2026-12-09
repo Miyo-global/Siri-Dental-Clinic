@@ -14,4 +14,4 @@ export type EditorData = {
 export type AuthorOpt = { id: number; name: string; slug: string; credentials: string | null; speciality: string | null; sameAs: string[] | null; photo: string | null };
 export type MediaOpt = { id: number; url: string; alt: string };
 export type CommentRow = { id: number; body: string; resolved: boolean; createdAt: string; who: string };
-export type Perms = { publish: boolean; schedule: boolean; unpublish: boolean; del: boolean; submit: boolean; editLive: boolean };
+export type Perms = { publish: boolean; schedule: boolean; unpublish: boolean; del: boolean; submit: boolean; editLive: boolean; customHtml: boolean };

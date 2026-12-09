@@ -8,7 +8,7 @@ type Cat = { name: string; slug: string };
 export function CategoryChips({ cats, current }: { cats: Cat[]; current?: string }) {
   return (
     <nav aria-label="Blog categories">
-      <ul className="filters" style={{ listStyle: "none", padding: 0 }}>
+      <ul className="filters blog-filters" style={{ listStyle: "none", padding: 0 }}>
         <li><a href="/blogs" aria-current={!current ? "page" : undefined}>All posts</a></li>
         {cats.map((c) => <li key={c.slug}><a href={`/blogs/category/${c.slug}`} aria-current={current === c.slug ? "page" : undefined}>{c.name}</a></li>)}
       </ul>
@@ -18,7 +18,7 @@ export function CategoryChips({ cats, current }: { cats: Cat[]; current?: string
 
 export function SearchBox({ q }: { q?: string }) {
   return (
-    <form className="search" role="search" action="/blogs/search" method="get">
+    <form className="search blog-search" role="search" action="/blogs/search" method="get">
       <label htmlFor="q" className="sr">Search the blog</label>
       <input id="q" name="q" type="search" defaultValue={q} placeholder="Search, for example: root canal" maxLength={80} />
       <button className="btn btn-ghost" type="submit">Search</button>
@@ -28,10 +28,10 @@ export function SearchBox({ q }: { q?: string }) {
 
 export function Featured({ post }: { post: Card }) {
   return (
-    <a className="feature rv" href={`/blogs/${post.slug}`}>
+    <a className="feature blog-feature rv" href={`/blogs/${post.slug}`}>
       <Cover image={post.coverImage} alt={post.coverAlt} glyph={post.coverGlyph} categorySlug={post.category?.slug} categoryName={post.category?.name} priority sizes="(max-width: 960px) 100vw, 60vw" />
       <div>
-        <span className="mono">Featured &middot; {post.readTime} min read</span>
+        <span className="mono blog-feature-kicker">Featured &middot; {post.readTime} min read</span>
         <h2>{post.title}</h2>
         {post.deck ? <p>{post.deck}</p> : null}
         <span className="more">Read the post <i /></span>
@@ -44,7 +44,7 @@ export function PostGrid({ posts, heading }: { posts: Card[]; heading: string })
   return (
     <section aria-labelledby="grid-h">
       <h2 id="grid-h" className="sr">{heading}</h2>
-      <div className="grid">{posts.map((p) => <PostCard key={p.id} post={p} />)}</div>
+      <div className="grid blog-grid">{posts.map((p) => <PostCard key={p.id} post={p} />)}</div>
     </section>
   );
 }
@@ -53,7 +53,7 @@ export function Pager({ page, pages, base }: { page: number; pages: number; base
   if (pages <= 1) return null;
   const href = (n: number) => (n === 1 ? base : `${base}/page/${n}`);
   return (
-    <nav className="pager" aria-label="Pagination">
+    <nav className="pager blog-pager" aria-label="Pagination">
       {page > 1 ? <a href={href(page - 1)} rel="prev">&larr;<span className="sr"> Previous page</span></a> : null}
       {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
         <a key={n} href={href(n)} aria-current={n === page ? "page" : undefined}><span className="sr">Page </span>{n}</a>
@@ -63,9 +63,54 @@ export function Pager({ page, pages, base }: { page: number; pages: number; base
   );
 }
 
+const SUGGESTIONS = ["Root canal", "Braces", "Implants", "Sensitive teeth", "Kids", "Nervous"];
+
+export function SearchSuggestions({ label = "Popular searches" }: { label?: string }) {
+  return (
+    <div className="blog-suggest">
+      <p className="mono">{label}</p>
+      <ul>
+        {SUGGESTIONS.map((s) => <li key={s}><a href={`/blogs/search?q=${encodeURIComponent(s.toLowerCase())}`}>{s}</a></li>)}
+      </ul>
+    </div>
+  );
+}
+
+/** Friendly empty state: points readers to treatments and booking while there is nothing to read here. */
+export function BlogEmpty({ title, children, eyebrow = "From the clinic", role }: { title: string; children: React.ReactNode; eyebrow?: string; role?: "status" }) {
+  return (
+    <section className="empty blog-empty" aria-labelledby="empty-h" role={role}>
+      <svg className="blog-empty-rings" viewBox="0 0 200 200" aria-hidden="true">{[24, 46, 68, 90].map((r) => <circle key={r} cx="100" cy="100" r={r} />)}</svg>
+      <p className="eyebrow">{eyebrow}</p>
+      <h2 id="empty-h">{title}</h2>
+      <div className="blog-empty-text">{children}</div>
+      <ul className="blog-empty-links">
+        <li>
+          <a href="/treatments">
+            <span className="blog-empty-label">Explore treatments</span>
+            <span className="blog-empty-hint">What each one involves, step by step</span>
+          </a>
+        </li>
+        <li>
+          <a href="/book">
+            <span className="blog-empty-label">Book a check-up</span>
+            <span className="blog-empty-hint">Pick a clinic and a time that suits you</span>
+          </a>
+        </li>
+        <li>
+          <a href={BUSINESS.whatsapp} rel="noopener noreferrer">
+            <span className="blog-empty-label">Ask us on WhatsApp</span>
+            <span className="blog-empty-hint">Send the clinic your question</span>
+          </a>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
 export function TipsSignup() {
   return (
-    <section className="tips" aria-labelledby="tips-h">
+    <section className="tips blog-tips" aria-labelledby="tips-h">
       <div className="box">
         <div>
           <p className="eyebrow">WhatsApp tips</p>
@@ -80,7 +125,7 @@ export function TipsSignup() {
 
 export function CtaBand() {
   return (
-    <section className="cta rv" aria-labelledby="cta-h">
+    <section className="cta blog-cta rv" aria-labelledby="cta-h">
       <div className="box">
         <svg viewBox="0 0 200 200" aria-hidden="true">{[20, 40, 60, 80, 98].map((r) => <circle key={r} cx="100" cy="100" r={r} />)}</svg>
         <div>

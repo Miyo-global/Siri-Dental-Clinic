@@ -28,15 +28,15 @@ export default async function TagPage({ params }: { params: Promise<{ slug: stri
         { "@context": "https://schema.org", "@type": "CollectionPage", name: `${t.name} articles`, url: absUrl(`/blogs/tag/${t.slug}`), inLanguage: "en-IN", isPartOf: { "@id": absUrl("/blogs#blog") } },
         breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Blog", path: "/blogs" }, { name: t.name, path: `/blogs/tag/${t.slug}` }]),
       ]} />
-      <section className="intro" aria-labelledby="tag-h1">
-        <nav aria-label="Breadcrumb" className="crumbs mono" style={{ marginBottom: 20 }}>
+      <section className="intro blog-intro" aria-labelledby="tag-h1">
+        <nav aria-label="Breadcrumb" className="crumbs blog-crumbs mono" style={{ marginBottom: 20 }}>
           <ol style={{ justifyContent: "flex-start" }}><li><a href="/">Home</a></li><li><a href="/blogs">Blog</a></li><li aria-current="page">#{t.name}</li></ol>
         </nav>
         <p className="eyebrow">Topic</p>
         <h1 id="tag-h1">{t.name}</h1>
         <p className="lede">{t.description || `${data.total} ${data.total === 1 ? "article" : "articles"} about ${t.name.toLowerCase()}.`}</p>
       </section>
-      <div className="posts"><PostGrid posts={data.items} heading={`Posts tagged ${t.name}`} /></div>
+      <div className="posts blog-posts"><PostGrid posts={data.items} heading={`Posts tagged ${t.name}`} /></div>
       <CtaBand />
       <div style={{ height: 80 }} />
     </BlogShell>

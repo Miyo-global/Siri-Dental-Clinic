@@ -13,7 +13,7 @@ export function sanitizeBody(html: string): string {
       a: ["href", "rel", "target", "title"],
       img: ["src", "alt", "width", "height", "loading", "title"],
       iframe: ["src", "title", "allow", "allowfullscreen", "width", "height", "loading"],
-      div: ["class", "data-type", "data-variant"],
+      div: ["class", "data-type", "data-variant", "data-code"],
       aside: ["class", "data-type", "data-variant"],
       span: ["class"],
       p: ["class", "style"],

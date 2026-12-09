@@ -1,5 +1,6 @@
 import type { FaqItem, SourceItem } from "../db/schema";
 import { readTime, withHeadingIds, wordCount } from "../text";
+import { renderHtmlBlocks } from "../html-block";
 
 export const esc = (s: string | null | undefined) =>
   (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -70,7 +71,7 @@ ${p.deck ? `<p class="dek">${esc(p.deck)}</p>` : ""}
 <p class="byline">${p.author ? `<span>${esc(p.author.name)}</span>` : `<span class="missing">No author chosen yet (Details tab)</span>`}${p.reviewer ? `<span>Reviewed by ${esc(p.reviewer.name)}</span>` : ""}<span>${readTime(wordCount(p.bodyHtml || ""))} min read</span></p>
 </header>
 ${p.coverImage ? `<div class="cover"><img src="${esc(p.coverImage)}" alt="${esc(p.coverAlt)}"></div>` : ""}
-<article class="article">${html}
+<article class="article">${renderHtmlBlocks(html)}
 ${faq.length ? `<section class="faq"><h2>Questions people ask</h2>${faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</section>` : ""}
 ${sources.length ? `<section class="sources"><h2>Sources</h2><ol>${sources.map((s) => `<li><a href="${esc(s.url)}" rel="noopener noreferrer">${esc(s.title)}</a></li>`).join("")}</ol></section>` : ""}
 <p class="disclaim">This article is general information, not a diagnosis. Please speak with a dentist about your own situation.</p>

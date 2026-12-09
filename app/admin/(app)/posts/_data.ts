@@ -29,6 +29,7 @@ export function permsFor(s: StaffSession): Perms {
   return {
     publish: can(s.role, "post.publish"), schedule: can(s.role, "post.schedule"), unpublish: can(s.role, "post.unpublish"),
     del: can(s.role, "post.delete"), submit: can(s.role, "post.submit"), editLive: can(s.role, "post.publish"),
+    customHtml: can(s.role, "post.custom_html"),
   };
 }
 
