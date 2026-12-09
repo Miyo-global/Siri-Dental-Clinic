@@ -20,9 +20,10 @@ const CRM_ALL = [
 
 export type Action =
   | (typeof BLOG_EDITOR)[number] | (typeof CRM_ALL)[number]
-  | "settings.manage" | "users.manage" | "audit.view";
+  | "settings.manage" | "users.manage" | "audit.view" | "post.custom_html";
 
-const EVERYTHING: Action[] = [...BLOG_EDITOR, ...CRM_ALL, "settings.manage", "users.manage", "audit.view"];
+// post.custom_html (raw HTML/CSS/JS blocks in posts) belongs to owner and admin only.
+const EVERYTHING: Action[] = [...BLOG_EDITOR, ...CRM_ALL, "settings.manage", "users.manage", "audit.view", "post.custom_html"];
 
 const MATRIX: Record<Role, readonly Action[]> = {
   owner: EVERYTHING,

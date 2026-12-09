@@ -22,6 +22,7 @@ import { ActionForm } from "../ActionForm";
 import { toast } from "../toast";
 import { STATUS } from "../ui";
 import { Callout, CtaBlock, Video } from "./nodes";
+import { HtmlBlock } from "./HtmlBlock";
 import { SeoPanel } from "./SeoPanel";
 import type { AuthorOpt, CommentRow, EditorData, MediaOpt, Perms } from "./types";
 
@@ -104,7 +105,7 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
       Image.configure({ inline: false }),
       Placeholder.configure({ placeholder: "Start writing. Type / for blocks." }),
       TableKit.configure({ table: { resizable: false } }),
-      Callout, CtaBlock, Video,
+      Callout, CtaBlock, Video, HtmlBlock.configure({ admin: perms.customHtml }),
     ],
     // Load from the sanitized HTML, the source of truth. Older saved JSON lost link hrefs and other attrs.
     content: initial.bodyHtml || (initial.bodyJson as object) || "",
@@ -253,6 +254,7 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
       case "video": insertVideo(); break;
       case "callout": ch.insertContent({ type: "callout", content: [{ type: "paragraph" }] }).run(); break;
       case "cta": ch.insertContent({ type: "ctaBlock" }).run(); break;
+      case "html": if (perms.customHtml) ch.insertContent({ type: "htmlBlock", attrs: { code: "<!-- HTML, CSS and JavaScript -->\n" } }).run(); break;
       case "faq":
         set({ faq: [...dataRef.current.faq, { q: "", a: "" }] });
         setTab("details");
@@ -396,7 +398,7 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
             <p className="banner tone-warning" role="alert"><span aria-hidden>!</span>This post is live. Saving will create a 301 redirect from /blogs/{d.originalSlug} to /blogs/{d.slug}.</p>
           )}
 
-          <Toolbar editor={editor} onImage={openImage} onVideo={insertVideo} onLink={openLink} />
+          <Toolbar editor={editor} onImage={openImage} onVideo={insertVideo} onLink={openLink} onHtml={perms.customHtml ? () => slashRun("html") : undefined} />
           <div className="ed-body">
             <EditorContent editor={editor} />
           </div>
@@ -602,7 +604,7 @@ export function Editor({ initial, categories, authors, media, allTags, comments,
   );
 }
 
-function Toolbar({ editor, onImage, onVideo, onLink }: { editor: TipTap | null; onImage: () => void; onVideo: () => void; onLink: () => void }) {
+function Toolbar({ editor, onImage, onVideo, onLink, onHtml }: { editor: TipTap | null; onImage: () => void; onVideo: () => void; onLink: () => void; onHtml?: () => void }) {
   if (!editor) return <div className="toolbar" aria-hidden />;
   const b = (label: string, name: string, run: () => void, active?: boolean) => (
     <button type="button" aria-label={name} title={name} aria-pressed={active} onClick={run}>{label}</button>
@@ -655,6 +657,7 @@ function Toolbar({ editor, onImage, onVideo, onLink }: { editor: TipTap | null; 
           {b("Image", "Image", onImage)}
           {b("Table", "Table", () => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), inTable)}
           {b("Video", "Video embed", onVideo)}
+          {onHtml && b("HTML", "Custom HTML / Script block", onHtml)}
         </div>
         <div className="tb-group">
           {b("↶", "Undo (Ctrl+Z)", () => c().undo().run())}

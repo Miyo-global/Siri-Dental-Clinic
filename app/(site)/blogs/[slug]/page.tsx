@@ -10,6 +10,7 @@ import { db, schema } from "@/lib/db";
 import { and, eq, lte, sql } from "drizzle-orm";
 import { authorJsonLd, authorName, breadcrumbJsonLd, buildMetadata, isOrgAuthor } from "@/lib/seo";
 import { withHeadingIds } from "@/lib/text";
+import { renderHtmlBlocks } from "@/lib/html-block";
 import { absUrl, BUSINESS } from "@/lib/site";
 
 export const revalidate = 3600;
@@ -106,7 +107,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         <div className="post-layout blog-post-layout">
           {toc ? <aside className="toc blog-toc" aria-label="On this page"><p className="mono">On this page</p>{toc}</aside> : null}
           <div className="article blog-article">
-            <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
+            <div className="prose" dangerouslySetInnerHTML={{ __html: renderHtmlBlocks(html) }} />
             <aside className="cta-inline blog-cta-inline" aria-label="Book a visit">
               <div>
                 <p>Want a dentist to look at your own teeth?</p>
