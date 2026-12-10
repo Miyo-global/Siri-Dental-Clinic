@@ -5,7 +5,7 @@ import { auditHtml } from "@/lib/seo-audit";
 
 describe("titles", () => {
   it("adds the suffix and stays within 60 chars", () => {
-    expect(fullTitle("Privacy policy")).toBe("Privacy policy | Siri Dental Hospital");
+    expect(fullTitle("Privacy policy")).toBe("Privacy policy | Siri Dental");
     expect(fullTitle("A".repeat(70)).length).toBeLessThanOrEqual(60);
   });
 });

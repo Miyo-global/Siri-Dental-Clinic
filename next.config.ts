@@ -48,9 +48,6 @@ const config: NextConfig = {
       { source: "/blog/:slug.html", destination: "/blogs/:slug", permanent: true },
       { source: "/blog/:slug", destination: "/blogs/:slug", permanent: true },
       { source: "/index.html", destination: "/", permanent: true },
-      // Single Miyapur clinic: chain branch list and doctor profiles are left out for now (temporary, reversible).
-      { source: "/locations", destination: "/dentist-in-miyapur", permanent: false },
-      { source: "/doctors", destination: "/", permanent: false },
       { source: "/feed", destination: "/blogs/rss.xml", permanent: true },
       { source: "/feed.xml", destination: "/blogs/rss.xml", permanent: true },
       { source: "/blogs/feed", destination: "/blogs/rss.xml", permanent: true },
