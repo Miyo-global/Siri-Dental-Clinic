@@ -16,9 +16,9 @@ type Author = NonNullable<Awaited<ReturnType<typeof getAuthor>>>;
 const view = (a: Author) =>
   isOrgAuthor(a.name)
     ? { org: true, name: authorName(a.name), title: "Articles by the Siri Dental team",
-        description: a.bio || "Articles written and reviewed by the Siri Dental team across Andhra Pradesh and Telangana." }
+        description: a.bio || "Articles written and reviewed by the Siri Dental team at Siri Dental Hospital, Miyapur." }
     : { org: false, name: a.name, title: `${a.name}${a.credentials ? `, ${a.credentials}` : ""}`,
-        description: `${a.name}${a.credentials ? `, ${a.credentials}` : ""}${a.speciality ? `, ${a.speciality}` : ""} at Siri Dental across Andhra Pradesh and Telangana. Read the articles they wrote or medically reviewed for our blog.` };
+        description: `${a.name}${a.credentials ? `, ${a.credentials}` : ""}${a.speciality ? `, ${a.speciality}` : ""} at Siri Dental Hospital, Miyapur. Read the articles they wrote or medically reviewed for our blog.` };
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const a = await getAuthor((await params).slug);

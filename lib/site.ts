@@ -10,24 +10,25 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || PROD_ORIGIN).replac
 export const isBeta = SITE_MODE === "beta";
 export const isComingSoon = SITE_MODE === "coming_soon";
 
-// Contact details as published on siridental.com (read 2026-12-04). The street address is the first branch on that list.
+// Siri Dental Hospital, Miyapur. Facts from the clinic sample content of 10 Dec 2026.
+// Opening hours are not published until the clinic confirms the closing time (8:30 PM or 9:00 PM).
 export const BUSINESS = {
-  name: "Siri Dental",
-  tagline: "Calm dental care across Andhra Pradesh and Telangana.",
-  street: "Near Old Palnadu Bus Stand, Palnadu Road",
-  locality: "Narasaraopet",
-  region: "Andhra Pradesh",
-  postalCode: "522601",
+  name: "Siri Dental Hospital",
+  tagline: "Dentist in Miyapur and Madinaguda, at Allwyn X Roads.",
+  street: "Shop No 8 and 9, Mamata Estate, Beside Axis Bank, Allwyn X Roads, Miyapur",
+  locality: "Hyderabad",
+  region: "Telangana",
+  postalCode: "500049",
   country: "IN",
-  phone: "+91 99667 82031",
-  phoneHref: "tel:+919966782031",
-  email: "info@siridental.com",
-  whatsapp: "https://wa.me/919966782031",
-  hours: [{ days: "All days", time: "9:30 AM to 9:00 PM" }],
-  openingHoursSpec: [{ dayOfWeek: ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"], opens: "09:30", closes: "21:00" }],
-  geo: { lat: 16.2346, lng: 80.0479 },
-  sameAs: [] as string[],
-  branches: 15,
+  address: "Shop No 8 and 9, Mamata Estate, Beside Axis Bank, Allwyn X Roads, Miyapur, Hyderabad, Telangana 500049",
+  phone: "78420 46626",
+  phoneIntl: "+91 78420 46626",
+  phoneHref: "tel:+917842046626",
+  whatsapp: "https://wa.me/917842046626",
+  maps: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Siri Dental Hospital, Mamata Estate, Beside Axis Bank, Allwyn X Roads, Miyapur, Hyderabad 500049")}`,
+  // True figure only; checked on Google 9 to 10 Dec 2026. Update when it changes, never invent it.
+  rating: { value: "4.7", count: 172 },
+  areas: ["Miyapur", "Madinaguda", "Hafeezpet", "Allwyn X Roads"],
 };
 
 export const absUrl = (path = "/") => `${PROD_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
@@ -36,7 +37,7 @@ export const selfUrl = (path = "/") => `${SITE_URL}${path.startsWith("/") ? path
 export function isLiveInComingSoon(pathname: string): boolean {
   if (pathname === "/") return true;
   return [
-    /^\/blogs(\/|$)/, /^\/privacy$/, /^\/terms$/, /^\/medical-disclaimer$/, /^\/treatments$/, /^\/contact$/, /^\/locations$/, /^\/doctors$/, /^\/about$/, /^\/book$/,
+    /^\/blogs(\/|$)/, /^\/privacy$/, /^\/terms$/, /^\/medical-disclaimer$/, /^\/treatments(\/|$)/, /^\/dentist-in-(miyapur|madinaguda)$/, /^\/contact$/, /^\/locations$/, /^\/doctors$/, /^\/about$/, /^\/book$/,
     /^\/sitemap\.xml$/, /^\/robots\.txt$/, /^\/rss\.xml$/, /^\/manifest\.webmanifest$/,
     /^\/(icon|apple-icon|favicon|opengraph-image)/, /^\/api\//, /^\/_next\//, /^\/assets\//,
   ].some((r) => r.test(pathname));
