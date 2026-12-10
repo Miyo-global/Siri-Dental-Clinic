@@ -1,4 +1,4 @@
-import { LogoMark } from "./Logo";
+import { Logo } from "./Logo";
 import { BUSINESS } from "@/lib/site";
 
 export function SiteHeader({ current }: { current?: "blog" | "treatments" | "contact" | "miyapur" | "madinaguda" | "about" | "book" }) {
@@ -16,7 +16,7 @@ export function SiteHeader({ current }: { current?: "blog" | "treatments" | "con
       <div className="env" aria-hidden="true" />
       <header>
         <nav className="nav" aria-label="Main">
-          <a className="brand" href="/" aria-label="Siri Dental Hospital home"><LogoMark />Siri Dental Hospital</a>
+          <a className="brand" href="/" aria-label="Siri Dental Hospital home"><Logo /></a>
           <ul>
             {links.map((l) => (
               <li key={l.href}><a href={l.href} aria-current={l.key === current ? "page" : undefined}>{l.label}</a></li>

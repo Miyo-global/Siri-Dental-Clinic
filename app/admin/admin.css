@@ -45,7 +45,7 @@
 .adm .shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
 .adm .side { background: var(--side); color: var(--side-t); border-right: 1px solid var(--line); padding: 20px 12px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 .adm .brand { display: flex; gap: 10px; align-items: center; color: #fff; text-decoration: none; padding: 4px 8px 20px; }
-.adm .brand-mark { width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: #fff; display: grid; place-items: center; font: 700 18px/1 var(--fd); }
+.adm .brand-mark { width: 36px; height: 36px; border-radius: 10px; background: #fff; padding: 3px; flex: none; }
 .adm .brand strong { display: block; font: 700 17px/1.1 var(--fd); }
 .adm .brand small { font: 500 10px/1.4 var(--fm); letter-spacing: .14em; text-transform: uppercase; color: var(--side-t); }
 .adm .side-menu > summary { display: none; }

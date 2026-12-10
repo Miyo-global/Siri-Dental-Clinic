@@ -1,4 +1,4 @@
-import { LogoMark } from "./Logo";
+import { Logo } from "./Logo";
 import { BUSINESS } from "@/lib/site";
 import { TREATMENTS, treatmentTitle } from "@/lib/miyapur";
 
@@ -15,7 +15,7 @@ export function SiteFooter() {
       <footer>
         <div className="wrap" style={{ alignItems: "flex-start" }}>
           <div>
-            <a className="brand" href="/"><LogoMark />Siri Dental Hospital</a>
+            <a className="brand" href="/"><Logo variant="full" height={96} /></a>
             <address style={{ fontStyle: "normal", marginTop: 10 }}>
               Shop No 8 and 9, Mamata Estate,<br />Beside Axis Bank, Allwyn X Roads,<br />Miyapur, Hyderabad, Telangana {BUSINESS.postalCode}
               <br />Phone and WhatsApp: <a href={BUSINESS.phoneHref}>{BUSINESS.phone}</a>

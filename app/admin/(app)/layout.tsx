@@ -54,7 +54,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
       <a className="skip" href="#main">Skip to content</a>
       <aside className="side">
         <Link href="/admin" className="brand">
-          <span className="brand-mark" aria-hidden>S</span>
+          <img className="brand-mark" src="/icon.svg" alt="" aria-hidden />
           <span><strong>Siri Dental</strong><small>Clinic CRM</small></span>
         </Link>
         <SideMenu items={items.filter((i) => i.show)} />

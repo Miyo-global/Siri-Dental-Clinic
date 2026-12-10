@@ -1,4 +1,4 @@
-import { LogoMark } from "./Logo";
+import { Logo } from "./Logo";
 import { NotifyForm } from "./NotifyForm";
 import { BUSINESS } from "@/lib/site";
 import styles from "./coming-soon.module.css";
@@ -12,7 +12,7 @@ export function ComingSoon() {
           <svg viewBox="0 0 600 600">{[60, 120, 180, 240, 296].map((r, i) => <circle key={r} cx="300" cy="300" r={r} style={{ animationDelay: `${-i * 1.6}s` }} />)}</svg>
         </div>
         <header className={styles.top}>
-          <span className={styles.brand}><LogoMark size={34} />Siri Dental Hospital</span>
+          <span className={styles.brand}><Logo height={48} /></span>
           <nav aria-label="Main"><a href="/blogs">Read our blog</a></nav>
         </header>
         <main id="main" className={styles.main}>

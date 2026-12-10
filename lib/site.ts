@@ -39,6 +39,6 @@ export function isLiveInComingSoon(pathname: string): boolean {
   return [
     /^\/blogs(\/|$)/, /^\/privacy$/, /^\/terms$/, /^\/medical-disclaimer$/, /^\/treatments(\/|$)/, /^\/dentist-in-(miyapur|madinaguda)$/, /^\/contact$/, /^\/locations$/, /^\/doctors$/, /^\/about$/, /^\/book$/,
     /^\/sitemap\.xml$/, /^\/robots\.txt$/, /^\/rss\.xml$/, /^\/manifest\.webmanifest$/,
-    /^\/(icon|apple-icon|favicon|opengraph-image)/, /^\/api\//, /^\/_next\//, /^\/assets\//,
+    /^\/(icon|apple-icon|favicon|opengraph-image|logo)/, /^\/api\//, /^\/_next\//, /^\/assets\//,
   ].some((r) => r.test(pathname));
 }

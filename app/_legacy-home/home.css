@@ -35,7 +35,7 @@ p{margin:0}
 .nav{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px clamp(16px,4vw,48px);transition:background .5s var(--ease),box-shadow .5s var(--ease)}
 .nav.solid{background:rgba(238,244,242,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 1px 0 rgba(14,59,58,.08)}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:700 20px/1 var(--display);color:var(--deep);letter-spacing:-.01em}
-.brand svg{width:30px;height:30px}
+.brand .logo{display:block;height:auto;max-width:42vw}
 .nav ul{display:flex;gap:28px;list-style:none;margin:0;padding:0}
 .nav ul a{text-decoration:none;font-weight:600;font-size:15px;color:var(--text-primary);position:relative}
 .nav ul a::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:2px;background:var(--deep);transform:scaleX(0);transform-origin:left;transition:transform .4s var(--ease)}
