@@ -1,13 +1,14 @@
 import { LogoMark } from "./Logo";
+import { BUSINESS } from "@/lib/site";
 
-export function SiteHeader({ current }: { current?: "blog" | "treatments" | "contact" | "locations" | "doctors" | "about" | "book" }) {
+export function SiteHeader({ current }: { current?: "blog" | "treatments" | "contact" | "miyapur" | "madinaguda" | "about" | "book" }) {
   const links = [
     { href: "/treatments", label: "Treatments", key: "treatments" },
-    { href: "/locations", label: "Locations", key: "locations" },
-    { href: "/doctors", label: "Doctors", key: "doctors" },
-    { href: "/about", label: "About", key: "about" },
+    { href: "/dentist-in-miyapur", label: "Dentist in Miyapur", key: "miyapur" },
+    { href: "/dentist-in-madinaguda", label: "Dentist in Madinaguda", key: "madinaguda" },
     { href: "/blogs", label: "Blog", key: "blog" },
     { href: "/contact", label: "Contact", key: "contact" },
+    { href: BUSINESS.phoneHref, label: BUSINESS.phone, key: "phone" },
   ];
   return (
     <>
@@ -15,13 +16,13 @@ export function SiteHeader({ current }: { current?: "blog" | "treatments" | "con
       <div className="env" aria-hidden="true" />
       <header>
         <nav className="nav" aria-label="Main">
-          <a className="brand" href="/" aria-label="Siri Dental home"><LogoMark />Siri Dental</a>
+          <a className="brand" href="/" aria-label="Siri Dental Hospital home"><LogoMark />Siri Dental Hospital</a>
           <ul>
             {links.map((l) => (
-              <li key={l.href}><a href={l.href} aria-current={"key" in l && l.key === current ? "page" : undefined}>{l.label}</a></li>
+              <li key={l.href}><a href={l.href} aria-current={l.key === current ? "page" : undefined}>{l.label}</a></li>
             ))}
           </ul>
-          <a className="btn btn-primary" href="/book">Book a visit</a>
+          <a className="btn btn-primary" href="/book">Book a Visit</a>
         </nav>
       </header>
     </>

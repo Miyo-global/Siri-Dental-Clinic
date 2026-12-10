@@ -9,9 +9,10 @@ import { WHATSAPP_HREF } from "@/lib/services";
 import { BUSINESS } from "@/lib/site";
 
 export const metadata: Metadata = buildMetadata({
-  title: "Contact Siri Dental",
+  title: "Contact Siri Dental Hospital, Miyapur",
+  absoluteTitle: true,
   path: "/contact",
-  description: "Contact Siri Dental across Andhra Pradesh and Telangana. Send an enquiry, call or WhatsApp us, and find our address and opening hours. We will call you back soon.",
+  description: "Contact Siri Dental Hospital at Allwyn X Roads, Miyapur, beside Axis Bank. Call or WhatsApp 78420 46626, open directions in Maps, or request a callback.",
 });
 
 export default function ContactPage() {
@@ -26,18 +27,18 @@ export default function ContactPage() {
             <h1 className={styles.h1}>Talk to us.</h1>
             <p className={styles.lede}>Send us a note about what you need and we will call you back. No pressure, and no question is too small.</p>
             <div className={styles.details}>
-              <div><span className="mono">Branches</span><b><a href="/locations">{BUSINESS.branches} branches in Andhra Pradesh and Telangana</a></b></div>
-              <div><span className="mono">Email</span><b><a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a></b></div>
-              <div><span className="mono">Call</span><b><a href={BUSINESS.phoneHref}>{BUSINESS.phone}</a></b></div>
-              <div><span className="mono">Hours</span>{BUSINESS.hours.map((h) => <b key={h.days}>{h.days}, {h.time}</b>)}</div>
+              <div><span className="mono">Address</span><address>{BUSINESS.address}</address></div>
+              <div><span className="mono">Phone and WhatsApp</span><b><a href={BUSINESS.phoneHref}>{BUSINESS.phone}</a></b></div>
+              <div><span className="mono">Hours</span><b>Please call or WhatsApp to check today&apos;s timings.</b></div>
               <div className={styles.row}>
                 <a className="btn btn-ghost" href={WHATSAPP_HREF} rel="noopener noreferrer">Message us on WhatsApp</a>
-                <BookButton />
+                <a className="btn btn-ghost" href={BUSINESS.maps} target="_blank" rel="noopener noreferrer">Open in Maps</a>
+                <BookButton label="Book a Visit" />
               </div>
             </div>
           </div>
           <div>
-            <h2 className="sr">Enquiry form</h2>
+            <h2 className="sr">Request a callback</h2>
             <LeadForm />
           </div>
         </div>

@@ -12,11 +12,11 @@ export function ComingSoon() {
           <svg viewBox="0 0 600 600">{[60, 120, 180, 240, 296].map((r, i) => <circle key={r} cx="300" cy="300" r={r} style={{ animationDelay: `${-i * 1.6}s` }} />)}</svg>
         </div>
         <header className={styles.top}>
-          <span className={styles.brand}><LogoMark size={34} />Siri Dental</span>
+          <span className={styles.brand}><LogoMark size={34} />Siri Dental Hospital</span>
           <nav aria-label="Main"><a href="/blogs">Read our blog</a></nav>
         </header>
         <main id="main" className={styles.main}>
-          <p className="eyebrow">Siri Dental &middot; Andhra Pradesh and Telangana</p>
+          <p className="eyebrow">Siri Dental Hospital &middot; Allwyn X Roads, Miyapur</p>
           <h1 className={styles.h1}>A calmer dental clinic is almost here.</h1>
           <p className={styles.lede}>No rush, no surprises, and every step explained before we begin. We are getting the rooms ready. Leave your email and we will tell you the day we open.</p>
           <div id="notify"><NotifyForm /></div>
@@ -29,13 +29,12 @@ export function ComingSoon() {
             <div className={styles.cols}>
               <div><p className="eyebrow">Address</p><address>{BUSINESS.street}<br />{BUSINESS.locality}, {BUSINESS.region} {BUSINESS.postalCode}</address></div>
               <div><p className="eyebrow">Phone</p><p><a href={BUSINESS.phoneHref}>{BUSINESS.phone}</a></p></div>
-              <div><p className="eyebrow">Hours</p>{BUSINESS.hours.map((h) => <p key={h.days}>{h.days}, {h.time}</p>)}</div>
             </div>
           </section>
         </main>
         <footer className={styles.foot}>
           <nav aria-label="Footer"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/medical-disclaimer">Medical disclaimer</a></nav>
-          <span>&copy; {new Date().getFullYear()} Siri Dental</span>
+          <span>&copy; {new Date().getFullYear()} Siri Dental Hospital</span>
         </footer>
       </div>
     </>

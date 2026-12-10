@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { BUSINESS } from "@/lib/site";
-import { CATEGORIES, WHATSAPP_HREF } from "@/lib/services";
+import { WHATSAPP_HREF } from "@/lib/services";
+import { TREATMENTS } from "@/lib/miyapur";
 import { getUtm } from "@/lib/utm";
 import { postLead } from "./LeadForm";
 import styles from "./site.module.css";
@@ -10,19 +11,18 @@ type Msg = { from: "bot" | "me"; text: string; link?: { href: string; label: str
 type Topic = "Treatments" | "Prices" | "Timings" | "Book a visit" | "Talk to a person";
 
 const TOPICS: Topic[] = ["Treatments", "Prices", "Timings", "Book a visit", "Talk to a person"];
-const hours = BUSINESS.hours.map((h) => `${h.days}, ${h.time}`).join("; ");
 
 const GREETING: Msg = {
   from: "bot",
-  text: "Hello, this is the Siri Dental assistant. It is a simple menu, not a doctor or an AI. Pick a topic below. For anything else, leave your number and a person from the clinic will reply.",
+  text: "Hello, this is the Siri Dental Hospital assistant. It is a simple menu, not a doctor or an AI. Pick a topic below. For anything else, leave your number and a person from the clinic will reply.",
 };
 
 function answer(t: Topic): Msg {
   switch (t) {
-    case "Treatments": return { from: "bot", text: `We offer ${CATEGORIES.map((c) => c.name.toLowerCase()).join(", ")}.`, link: { href: "/treatments", label: "See all treatments" } };
+    case "Treatments": return { from: "bot", text: `At our Miyapur clinic: ${TREATMENTS.map((t) => t.name.toLowerCase()).join(", ")}.`, link: { href: "/treatments", label: "See all treatments" } };
     case "Prices": return { from: "bot", text: "Every mouth is different, so we tell you the cost after a check-up and before anything starts. No surprises. Leave your number if you would like a person to call you." };
-    case "Timings": return { from: "bot", text: `We are open ${hours}. You can find us at ${BUSINESS.street}, ${BUSINESS.locality}.`, link: { href: "/contact", label: "Contact and directions" } };
-    case "Book a visit": return { from: "bot", text: "You can pick a branch and a free time online, and we confirm it by call or WhatsApp. Or leave your number below and we will call you.", link: { href: "/book", label: "Book a visit online" } };
+    case "Timings": return { from: "bot", text: `Please call or WhatsApp ${BUSINESS.phone} to check today's timings. We are at ${BUSINESS.address}.`, link: { href: "/contact", label: "Contact and directions" } };
+    case "Book a visit": return { from: "bot", text: `Call or WhatsApp ${BUSINESS.phone}, or leave your number below and we will call you back to confirm a time.`, link: { href: "/book", label: "Book a visit" } };
     case "Talk to a person": return { from: "bot", text: "A person from the clinic will reply. Leave your number below, or message us on WhatsApp.", link: { href: WHATSAPP_HREF, label: "Message us on WhatsApp" } };
   }
 }
