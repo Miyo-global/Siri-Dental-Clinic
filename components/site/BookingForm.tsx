@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+
+import { Turnstile, turnstileToken } from "./Turnstile";import { useEffect, useRef, useState } from "react";
 import { CATEGORIES, SERVICES, serviceBySlug } from "@/lib/services";
 import { getUtm } from "@/lib/utm";
 import styles from "./site.module.css";
@@ -75,7 +76,7 @@ export function BookingForm({ branches, id = "booking" }: { branches: Branch[]; 
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
           branch: Number(branch), day, time, name, phone, email: email || undefined, service: val("service") || undefined,
-          message: val("message") || undefined, consent: true, company: val("company"), utm: getUtm(), page: location.pathname + location.search, referrer: document.referrer,
+          message: val("message") || undefined, consent: true, company: val("company"), "cf-turnstile-response": turnstileToken(f), utm: getUtm(), page: location.pathname + location.search, referrer: document.referrer,
         }),
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string; field?: string };
@@ -150,6 +151,7 @@ export function BookingForm({ branches, id = "booking" }: { branches: Branch[]; 
       </label>
       <p id={`${id}-err`} className={styles.err} role="alert" aria-live="assertive">{error}</p>
       <div>
+        <Turnstile />
         <button className="btn btn-primary" type="submit" disabled={state === "sending"}>{state === "sending" ? "Sending..." : "Request this time"}</button>
       </div>
       <p className={styles.fine}>Your details go only to Siri Dental. See our <a href="/privacy">privacy policy</a>.</p>

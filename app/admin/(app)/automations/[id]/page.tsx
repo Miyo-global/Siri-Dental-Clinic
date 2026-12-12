@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { asc, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { can } from "@/lib/permissions";
-import { requireStaff } from "@/lib/admin/guard";
+import { requireStaff, pgId } from "@/lib/admin/guard";
 import { formatIst } from "@/lib/admin/ist";
 import type { CrmEvent } from "@/lib/crm/events";
 import { deleteAutomation } from "../../../_actions/automations";
@@ -18,7 +18,7 @@ const TONE = { success: "success", partial: "warning", failed: "error", skipped:
 export default async function AutomationPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireStaff();
   if (!can(s.role, "automations.manage")) return <Denied what="automations" />;
-  const id = Number((await params).id);
+  const id = pgId((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const { automations, automationRuns, user } = schema;
   const [[rule], staff, runs] = await Promise.all([

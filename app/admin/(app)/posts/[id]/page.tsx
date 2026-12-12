@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { canEditPost, can } from "@/lib/permissions";
-import { requireStaff } from "@/lib/admin/guard";
+import { requireStaff, pgId } from "@/lib/admin/guard";
 import { loadPost } from "@/lib/admin/publishing";
 import { Editor } from "../../../_components/editor/Editor";
 import { Denied } from "../../../_components/ui";
@@ -12,7 +12,7 @@ export const metadata = { title: "Edit post", robots: { index: false, follow: fa
 
 export default async function EditPost({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireStaff();
-  const id = Number((await params).id);
+  const id = pgId((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const p = await loadPost(id);
   if (!p) notFound();

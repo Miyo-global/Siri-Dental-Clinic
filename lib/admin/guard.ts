@@ -53,3 +53,6 @@ export async function act<T extends object = object>(
 }
 
 export const formObj = (fd: FormData) => Object.fromEntries(fd.entries());
+
+/** A route id that fits a Postgres integer, else NaN (callers 404 on NaN). Stops "99999999999" turning into a 500. */
+export const pgId = (raw: string | undefined) => (/^\d{1,10}$/.test(raw ?? "") && Number(raw) <= 2_147_483_647 ? Number(raw) : NaN);

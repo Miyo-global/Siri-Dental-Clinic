@@ -4,7 +4,7 @@
   --deep: #0B1F3A; --deep-2: #15803D; --accent: #1D4ED8; --accent-h: #1E40AF; --mint: #DCFCE7; --on-accent: #FFFFFF;
   --side: #0B2545; --side-t: #D6E4F5; --side-active: #DCFCE7; --side-active-t: #14532D;
   --t1: #0F172A; --t2: #475569; --t3: #64748B; --line: #E2E8F0; --line-s: #CBD5E1;
-  --ok: #047857; --warn: #B45309; --err: #DC2626; --info: #0369A1;
+  --ok: #047857; --warn: #B45309; --err: #B91C1C; --info: #0369A1;
   --ok-bg: #ECFDF5; --warn-bg: #FFFBEB; --err-bg: #FEF2F2; --info-bg: #F0F9FF;
   --code-bg: #0F172A; --code-t: #E2E8F0;
   --fd: var(--font-crm), system-ui, sans-serif; --fb: var(--font-crm), system-ui, sans-serif; --fm: var(--font-mono), ui-monospace, monospace;
@@ -50,7 +50,7 @@
 .adm .brand { display: flex; gap: 10px; align-items: center; color: #fff; text-decoration: none; padding: 4px 8px 20px; }
 .adm .brand-mark { width: 36px; height: 36px; border-radius: 10px; background: #fff; padding: 3px; flex: none; }
 .adm .brand strong { display: block; font: 700 17px/1.1 var(--fd); }
-.adm .brand small { font: 500 10px/1.4 var(--fm); letter-spacing: .14em; text-transform: uppercase; color: var(--side-t); }
+.adm .brand small { font: 500 12px/1.4 var(--fm); letter-spacing: .14em; text-transform: uppercase; color: var(--side-t); }
 .adm .side-menu > summary { display: none; }
 .adm .nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; position: static; z-index: auto; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .adm .nav a { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 8px 12px; border-radius: var(--rs); color: var(--side-t); text-decoration: none; }
@@ -170,6 +170,8 @@
 
 .adm .kanban { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 14px; overflow-x: auto; padding-bottom: 8px; }
 .adm .kanban .col { background: var(--hover); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; }
+.adm .kanban .col.drop-over { outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--mint); }
+.adm .kanban li[draggable="true"] { cursor: grab; }
 .adm .kanban h2 { font-size: var(--text-base); display: flex; gap: 8px; align-items: center; }
 .adm .kanban .count { margin-left: auto; font: 500 12px/1 var(--fm); color: var(--t2); }
 .adm .kanban ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -375,7 +377,7 @@
   .adm .cal-cell { min-height: 72px; padding: 4px; }
   .adm .cal-item { font-size: 0; padding: 0; height: 10px; border-radius: 3px; background: currentColor; }
   .adm .cal-item > span[aria-hidden] { display: none; }
-  .adm .cal-row.head div { padding: 6px 2px; font-size: 10px; letter-spacing: .04em; text-align: center; }
+  .adm .cal-row.head div { padding: 6px 2px; font-size: 12px; letter-spacing: .04em; text-align: center; }
   .adm .devices { flex-direction: column; }
   .adm .device-clip { max-width: calc(100vw - 32px); }
 }
@@ -384,7 +386,7 @@
 }
 
 /* ------------------------------------------------------------------ CRM additions */
-.adm .nav-group { font: 600 10.5px/1.4 var(--fb); letter-spacing: .08em; text-transform: uppercase; color: var(--t3); padding: 14px 12px 4px; }
+.adm .nav-group { font: 600 12px/1.4 var(--fb); letter-spacing: .08em; text-transform: uppercase; color: var(--t3); padding: 14px 12px 4px; }
 .adm .nav .soon { font: 600 10px/1 var(--fb); padding: 3px 6px; border-radius: 999px; background: var(--hover); color: var(--side-t); opacity: .8; }
 .adm .nav a[aria-disabled="true"] { opacity: .7; }
 .adm .theme-toggle { min-width: 44px; }

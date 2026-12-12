@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { can } from "@/lib/permissions";
-import { requireStaff } from "@/lib/admin/guard";
+import { requireStaff, pgId } from "@/lib/admin/guard";
 import { canSeePatient } from "@/lib/crm/scope";
 
 import { formatIst, istDayKey } from "@/lib/admin/ist";
@@ -23,7 +23,7 @@ export const metadata = { title: "Invoice", robots: { index: false, follow: fals
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireStaff();
   if (!can(s.role, "invoices.view")) return <Denied what="invoices" />;
-  const id = Number((await params).id);
+  const id = pgId((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const v = await loadInvoiceView(id);
   if (!v) notFound();

@@ -1,3 +1,4 @@
+import { pgId } from "@/lib/admin/guard";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { getStaff } from "@/lib/auth";
@@ -13,7 +14,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const s = await getStaff();
   if (!s) return new Response("Please sign in again.", { status: 401 });
   if (!can(s.role, "patients.clinical")) return new Response("Not allowed.", { status: 403 });
-  const id = Number((await params).id);
+  const id = pgId((await params).id);
   if (!Number.isInteger(id) || id < 1) return new Response("Not found.", { status: 404 });
   const [f] = await db().select().from(schema.patientFiles).where(eq(schema.patientFiles.id, id));
   if (!f || !(await canSeePatient(s, f.patientId))) return new Response("Not found.", { status: 404 });

@@ -1,3 +1,4 @@
+import { verifyTurnstile } from "@/lib/turnstile";
 import { after } from "next/server";
 import { and, count, eq, gt, gte, lt } from "drizzle-orm";
 import { z } from "zod";
@@ -69,6 +70,7 @@ export async function POST(req: Request) {
   try { body = z.record(z.string(), z.unknown()).parse(JSON.parse(raw)); } catch { return json({ ok: false, error: "Could not read the form." }, 400, origin); }
   if (typeof body.company === "string" && body.company) return json({ ok: false, error: "Could not send the form." }, 400, origin);
   if (!(await rateLimit(`booking:${clientIp(req)}`, 5, 600))) return json({ ok: false, error: "Too many tries. Please call us instead." }, 429, origin);
+  if (!(await verifyTurnstile(body["cf-turnstile-response"], clientIp(req)))) return json({ ok: false, error: "Please complete the quick check above the button, then send again." }, 403, origin);
 
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) {

@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+
+import { Turnstile, turnstileToken } from "./Turnstile";import { useEffect, useRef, useState } from "react";
 import { TREATMENTS, treatmentTitle } from "@/lib/miyapur";
 import { getUtm } from "@/lib/utm";
 import styles from "./site.module.css";
@@ -28,7 +29,7 @@ export async function postLead(body: Record<string, unknown>): Promise<LeadResul
     const res = await fetch("/api/leads", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...body, utm: getUtm() }),
+      body: JSON.stringify({ ...body, utm: getUtm(), "cf-turnstile-response": turnstileToken() }),
     });
     const data = (await res.json().catch(() => ({}))) as LeadResult;
     return res.ok && data.ok !== false ? { ...data, ok: true } : { ok: false, error: data.error || "We could not send that just now. Please try again, or message us on WhatsApp." };
@@ -122,6 +123,7 @@ export function LeadForm({ id = "enquiry", source = "website" }: { id?: string; 
       </label>
       <p id={`${id}-err`} className={styles.err} role="alert" aria-live="assertive">{error}</p>
       <div>
+        <Turnstile />
         <button className="btn btn-primary" type="submit" disabled={state === "sending"}>{state === "sending" ? "Sending..." : "Request Callback"}</button>
       </div>
       <p className={styles.fine}>We use your number only to call you back about your visit. Read our <a href="/privacy">Privacy Policy</a>.</p>

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { emailConfigured } from "@/lib/crm/channels";
 import { cookies, headers } from "next/headers";
 import { z } from "zod";
@@ -15,6 +15,8 @@ import { canManage, type Role } from "@/lib/permissions";
 
 const { user, account, session } = schema;
 const GENERIC = "Email, mobile or password is wrong.";
+const MAX_FAILS = 5, LOCK_MIN = 15;
+const LOCKED = `Too many wrong passwords. This account is locked for ${LOCK_MIN} minutes. Use "Forgot password" or try again later.`;
 
 async function ip() {
   return (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -35,13 +37,27 @@ export async function signInStaff(fd: FormData): Promise<Result> {
   if (!d.success) return { ok: false, error: "Enter your email or mobile and your password." };
   const email = await resolveEmail(d.data.identifier);
   if (!email) return { ok: false, error: GENERIC };
+  const f = schema.signinFailures;
+  const [lock] = await db().select().from(f).where(eq(f.email, email));
+  if (lock?.lockedUntil && lock.lockedUntil > new Date()) return { ok: false, error: LOCKED };
   try {
     await auth().api.signInEmail({ body: { email, password: d.data.password }, headers: await headers() });
+    if (lock) await db().delete(f).where(eq(f.email, email));
     return { ok: true };
   } catch (e) {
     const status = (e as { status?: string })?.status;
     if (status === "FORBIDDEN") return { ok: false, error: "This account is switched off. Ask the clinic owner." };
     if (status === "TOO_MANY_REQUESTS") return { ok: false, error: "Too many attempts. Please wait a few minutes and try again." };
+    // Count the miss. After MAX_FAILS in a row the account is locked for LOCK_MIN minutes, for any IP.
+    const [row] = await db().insert(f).values({ email, count: 1 }).onConflictDoUpdate({
+      target: f.email,
+      set: { count: sql`case when ${f.lockedUntil} is not null and ${f.lockedUntil} <= now() then 1 else ${f.count} + 1 end`, lockedUntil: sql`null`, updatedAt: new Date() },
+    }).returning({ count: f.count });
+    if (row && row.count >= MAX_FAILS) {
+      await db().update(f).set({ lockedUntil: new Date(Date.now() + LOCK_MIN * 60_000) }).where(eq(f.email, email));
+      await audit(null, "auth.lockout", "user", email, { failures: row.count });
+      return { ok: false, error: LOCKED };
+    }
     return { ok: false, error: GENERIC };
   }
 }
@@ -65,6 +81,7 @@ export async function requestReset(fd: FormData): Promise<Result<{ emailOn: bool
   if (!identifier) return { ok: false, error: "Enter your email or mobile." };
   if (!(await rateLimit(`reset:${await ip()}`, 5, 900))) return { ok: false, error: "Too many attempts. Please wait fifteen minutes." };
   const email = await resolveEmail(identifier);
+  if (email && !(await rateLimit(`reset-email:${email}`, 3, 3600))) return { ok: true, emailOn }; // same answer, no extra mail
   if (email) {
     try {
       await auth().api.requestPasswordReset({ body: { email, redirectTo: "/admin/reset" }, headers: await headers() });

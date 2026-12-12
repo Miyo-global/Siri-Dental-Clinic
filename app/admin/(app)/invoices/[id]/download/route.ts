@@ -1,3 +1,4 @@
+import { pgId } from "@/lib/admin/guard";
 import { getStaff } from "@/lib/auth";
 import { canSeePatient } from "@/lib/crm/scope";
 
@@ -16,7 +17,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const s = await getStaff();
   if (!s) return new Response("Please sign in.", { status: 401 });
   if (!can(s.role, "invoices.view")) return new Response("Permission denied.", { status: 403 });
-  const id = Number((await params).id);
+  const id = pgId((await params).id);
   const format = new URL(req.url).searchParams.get("format") ?? "pdf";
   if (!Number.isInteger(id) || id <= 0 || !(format in TYPES)) return new Response("Not found.", { status: 404 });
   const v = await loadInvoiceView(id);

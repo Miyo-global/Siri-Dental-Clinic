@@ -4,7 +4,7 @@ import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { canEditPost, usesBlog } from "@/lib/permissions";
 import { stripHtml } from "@/lib/text";
-import { requireStaff } from "@/lib/admin/guard";
+import { requireStaff, pgId } from "@/lib/admin/guard";
 import { diffWords } from "@/lib/admin/diff";
 import { formatIst } from "@/lib/admin/ist";
 import { loadPost } from "@/lib/admin/publishing";
@@ -19,7 +19,7 @@ const blockText = (html: string) => stripHtml(html.replace(/<\/(p|h2|h3|li|block
 export default async function History({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ rev?: string }> }) {
   const s = await requireStaff();
   if (!usesBlog(s.role)) return <Denied what="the blog studio" />;
-  const id = Number((await params).id);
+  const id = pgId((await params).id);
   const p = Number.isInteger(id) && id > 0 ? await loadPost(id) : null;
   if (!p) notFound();
   if (!canEditPost(s.role, s.userId, p.createdBy)) return <Denied what="this history" />;

@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { can } from "@/lib/permissions";
-import { requireStaff } from "@/lib/admin/guard";
+import { requireStaff, pgId } from "@/lib/admin/guard";
 import { Denied, PageHead } from "../../../../_components/ui";
 import { InvoiceEditor } from "../../InvoiceEditor";
 import { editorOptions } from "../../query";
@@ -13,7 +13,7 @@ export const metadata = { title: "Edit invoice", robots: { index: false, follow:
 export default async function EditInvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pq?: string }> }) {
   const s = await requireStaff();
   if (!can(s.role, "invoices.edit")) return <Denied what="the invoice editor" />;
-  const id = Number((await params).id);
+  const id = pgId((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const [inv] = await db().select().from(schema.invoices).where(eq(schema.invoices.id, id));
   if (!inv) notFound();

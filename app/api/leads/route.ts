@@ -1,3 +1,4 @@
+import { verifyTurnstile } from "@/lib/turnstile";
 import { z } from "zod";
 import { intakeLead, leadInputSchema, parseUtm } from "@/lib/crm/leads";
 import { verifySignature } from "@/lib/crm/signature";
@@ -40,6 +41,7 @@ export async function POST(req: Request) {
     if (str(body.company)) return json({ ok: false, error: "Could not send the form." }, 400, origin);
     const ip = clientIp(req);
     if (!(await rateLimit(`leads:${ip}`, 5, 600))) return json({ ok: false, error: "Too many tries. Please call us instead." }, 429, origin);
+    if (!(await verifyTurnstile(body["cf-turnstile-response"], ip))) return json({ ok: false, error: "Please complete the quick check above the button, then send again." }, 403, origin);
   }
 
   // UTM: flat utm_* fields, the page URL, the referrer, or a ready utm object (partners).
