@@ -9,7 +9,7 @@ export class BookingError extends Error {
 }
 
 export async function getBranch(id: number) {
-  const [b] = await db().select({ id: branches.id, name: branches.name, slug: branches.slug, hours: branches.hours, active: branches.active }).from(branches).where(eq(branches.id, id));
+  const [b] = await db().select({ id: branches.id, name: branches.name, slug: branches.slug, hours: branches.hours, chairs: branches.chairs, active: branches.active }).from(branches).where(eq(branches.id, id));
   if (!b || !b.active) throw new BookingError("Pick an open branch.", "branchId");
   return { ...b, ...parseHours(b.hours) };
 }

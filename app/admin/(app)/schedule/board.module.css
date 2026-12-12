@@ -1,0 +1,16 @@
+.wrap { overflow: auto; max-height: 75vh; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
+.grid { display: grid; min-width: min-content; }
+.corner, .colHead { position: sticky; top: 0; z-index: 2; background: var(--thead); border-bottom: 1px solid var(--line); }
+.colHead { padding: 10px; font: 600 13px/1.2 var(--fb); color: var(--t1); border-left: 1px solid var(--line); }
+.times { grid-column: 1; font: 500 12px/1 var(--fm); color: var(--t2); }
+.times div { padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.col { position: relative; border-left: 1px solid var(--line); }
+.cell { border-bottom: 1px solid var(--line); position: relative; }
+.over { background: var(--mint); }
+.slotBtn { position: absolute; inset: 2px; opacity: 0; border: 2px dashed var(--accent); border-radius: var(--rs); background: transparent; color: var(--t1); font-size: 12px; cursor: pointer; }
+.slotBtn:focus-visible, .slotBtn:hover { opacity: 1; background: var(--panel); }
+.visit { position: absolute; left: 4px; right: 4px; z-index: 1; display: grid; gap: 2px; align-content: start; padding: 4px 8px; overflow: hidden; border-radius: var(--rs); border-left: 4px solid var(--accent); background: var(--info-bg); color: var(--t1); cursor: grab; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.fixed { cursor: default; border-left-color: var(--ok); background: var(--ok-bg); }
+.name { font: 600 13px/1.2 var(--fb); color: var(--t1); text-decoration: none; }
+.sub { font-size: 12px; color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.moveBtn { justify-self: start; min-height: 24px; padding: 2px 8px; border: 1px solid var(--line-s); border-radius: var(--rs); background: var(--panel); color: var(--t1); font: 600 12px/1 var(--fb); cursor: pointer; }

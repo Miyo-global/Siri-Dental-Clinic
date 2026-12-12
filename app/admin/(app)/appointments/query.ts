@@ -17,7 +17,7 @@ export async function listAppointments(s: StaffSession, o: { from: Date; to: Dat
     id: appointments.id, name: appointments.name, phone: appointments.phone, patientId: appointments.patientId, leadId: appointments.leadId,
     code: patients.code, branchId: appointments.branchId, branch: branches.name, doctorId: appointments.doctorId, doctor: doctors.name,
     treatment: treatments.name, reason: appointments.reason, startsAt: appointments.startsAt, endsAt: appointments.endsAt,
-    status: appointments.status, kind: appointments.kind, source: appointments.source, arrivedAt: appointments.arrivedAt, seatedAt: appointments.seatedAt,
+    status: appointments.status, kind: appointments.kind, source: appointments.source, arrivedAt: appointments.arrivedAt, seatedAt: appointments.seatedAt, chair: appointments.chair,
   }).from(appointments).innerJoin(branches, eq(branches.id, appointments.branchId))
     .leftJoin(doctors, eq(doctors.id, appointments.doctorId)).leftJoin(treatments, eq(treatments.id, appointments.treatmentId))
     .leftJoin(patients, eq(patients.id, appointments.patientId))

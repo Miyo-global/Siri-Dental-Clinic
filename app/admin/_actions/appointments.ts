@@ -295,3 +295,39 @@ export async function removeFromWaitlist(fd: FormData) {
     await audit(s, "waitlist.remove", "waitlist", wid);
   });
 }
+
+/**
+ * Schedule board drag and drop: move a visit to another time, and to another chair or doctor column.
+ * Same checks as a reschedule, plus no two visits in one chair at once.
+ */
+export async function boardMove(fd: FormData) {
+  return act("appointments.edit", (s) => run(async () => {
+    const d = z.object({ id, day, time, chair: z.union([z.literal(""), z.coerce.number().int().min(1).max(50)]).optional(), doctorId: optId, mode: z.enum(["chair", "doctor"]) }).parse(formObj(fd));
+    const a = await getAppt(s, d.id);
+    if (!["requested", "booked"].includes(a.status)) throw new UserError("Only visits that have not started can be moved.");
+    const branch = await getBranch(a.branchId);
+    const doctorId = d.mode === "doctor" ? d.doctorId : a.doctorId;
+    const chair = d.mode === "chair" ? (d.chair || null) : a.chair;
+    if (chair && chair > (branch.chairs ?? 3)) throw new UserError("That chair does not exist at this branch.");
+    const doctor = doctorId ? await getDoctor(doctorId) : null;
+    if (doctor) assertWorksAt(doctor, branch.id);
+    await assertMayBook(s, branch.id, doctor?.id ?? null);
+    const duration = Math.round((a.endsAt.getTime() - a.startsAt.getTime()) / 60000);
+    const problem = slotProblem({ day: d.day, time: d.time, duration, open: branch.open, close: branch.close, onLeave: doctor ? await onLeave(doctor.id, d.day) : false });
+    if (problem) throw new UserError(problem);
+    const start = istAt(d.day, d.time), slot = { start, end: new Date(start.getTime() + duration * 60000) };
+    await assertFree({ doctorId: doctor?.id ?? null, patientId: a.patientId, slot, excludeId: a.id });
+    if (chair) {
+      const [clash] = await db().select({ id: appointments.id }).from(appointments).where(and(
+        eq(appointments.branchId, branch.id), eq(appointments.chair, chair), sql`${appointments.id} <> ${a.id}`,
+        sql`${appointments.status} in ('requested','booked','arrived','in_chair')`, sql`${appointments.startsAt} < ${slot.end}`, sql`${appointments.endsAt} > ${slot.start}`)).limit(1);
+      if (clash) throw new UserError(`Chair ${chair} is taken at that time.`);
+    }
+    const moved = await guardClash(() => db().update(appointments).set({ doctorId: doctor?.id ?? null, chair, startsAt: slot.start, endsAt: slot.end, remindedAt: null, updatedAt: new Date() })
+      .where(and(eq(appointments.id, a.id), eq(appointments.status, a.status))).returning({ id: appointments.id }));
+    if (!moved.length) throw new UserError("Someone else just changed this visit. Refresh to see where it is now.");
+    const was = istParts(a.startsAt);
+    await audit(s, "appointment.board_move", "appointment", a.id, { from: `${was.day} ${was.time}`, to: `${d.day} ${d.time}`, chair, doctorId: doctor?.id ?? null });
+    if (was.day !== d.day || was.time !== d.time) fire("appointment.rescheduled", a.id);
+  }));
+}

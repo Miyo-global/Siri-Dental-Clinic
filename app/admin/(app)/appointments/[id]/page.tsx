@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { requireStaff } from "@/lib/admin/guard";
+import { requireStaff, pgId } from "@/lib/admin/guard";
 import { can } from "@/lib/permissions";
 import { formatIst, istDayKey } from "@/lib/admin/ist";
 import { appointmentScope } from "@/lib/crm/scope";
@@ -28,8 +28,8 @@ const longDay = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeri
 export default async function AppointmentPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireStaff();
   if (!can(s.role, "appointments.view")) return <Denied what="appointments" />;
-  const apptId = Number((await params).id);
-  if (!(apptId > 0)) notFound();
+  const apptId = pgId((await params).id);
+  if (!(apptId > 0)) notFound(); // NaN for junk or out-of-range ids
   const { appointments, branches, doctors, treatments, patients, auditLog } = schema;
   const [r] = await db().select({ a: appointments, branch: branches.name, doctor: doctors.name, treatment: treatments.name, code: patients.code })
     .from(appointments).innerJoin(branches, eq(branches.id, appointments.branchId))
