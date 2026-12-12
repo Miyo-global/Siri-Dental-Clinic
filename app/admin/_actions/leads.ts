@@ -1,7 +1,7 @@
 "use server";
 
 import { after } from "next/server";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -148,4 +148,54 @@ export async function convertLead(fd: FormData) {
     });
     return { patientId: pid };
   });
+}
+
+/** Table bulk actions: move many leads to a stage, or assign them to one person. */
+export async function bulkLeads(fd: FormData) {
+  return act("leads.edit", async (s) => {
+    const ids = [...new Set(fd.getAll("ids").map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 500);
+    if (!ids.length) throw new UserError("Tick at least one lead.");
+    const op = z.enum(["stage", "assign"]).parse(fd.get("op"));
+    if (op === "stage") {
+      const stage = z.enum(STAGE_IDS).parse(fd.get("stage"));
+      if (stage === "lost") throw new UserError("Mark leads lost one at a time so each gets a reason.");
+      await db().update(leads).set({ stage: stage as "new", updatedAt: new Date() }).where(inArray(leads.id, ids));
+      await audit(s, "lead.bulk_stage", "lead", undefined, { ids, stage });
+      after(async () => { for (const lid of ids) await emit("lead.stage_changed", { id: lid, to: stage }); });
+    } else {
+      const raw = String(fd.get("userId") ?? "");
+      const to = raw ? await leadWorker(raw) : null;
+      await db().update(leads).set({ assignedTo: to, updatedAt: new Date() }).where(inArray(leads.id, ids));
+      await audit(s, "lead.bulk_assign", "lead", undefined, { ids, to });
+    }
+  });
+}
+
+/**
+ * Merge a duplicate into the lead you keep: messages, tasks and visits move over, missing contact details are filled in,
+ * touches add up. The duplicate stays, marked lost with "Duplicate", so nothing is deleted.
+ */
+export async function mergeLeads(fd: FormData) {
+  return act("leads.edit", async (s) => {
+    const d = z.object({ id, intoId: z.coerce.number({ message: "Enter the number of the lead to keep." }).int().positive("Enter the number of the lead to keep.") }).parse(formObj(fd));
+    if (d.id === d.intoId) throw new UserError("Pick a different lead to keep.", "intoId");
+    const [dup, keep] = [await getLead(d.id), await getLead(d.intoId).catch(() => { throw new UserError("No lead has that number.", "intoId"); })];
+    await db().update(messages).set({ leadId: keep.id }).where(eq(messages.leadId, dup.id));
+    await db().update(schema.tasks).set({ leadId: keep.id }).where(eq(schema.tasks.leadId, dup.id));
+    await db().update(schema.appointments).set({ leadId: keep.id }).where(eq(schema.appointments.leadId, dup.id));
+    await db().update(leads).set({
+      phone: keep.phone ?? dup.phone, email: keep.email ?? dup.email, patientId: keep.patientId ?? dup.patientId,
+      touches: keep.touches + dup.touches, valuePaise: Math.max(keep.valuePaise, dup.valuePaise), updatedAt: new Date(),
+    }).where(eq(leads.id, keep.id));
+    await db().update(leads).set({ stage: "lost", lostReason: `Duplicate of lead ${keep.id}`, updatedAt: new Date() }).where(eq(leads.id, dup.id));
+    await audit(s, "lead.merge", "lead", keep.id, { merged: dup.id });
+    return { id: keep.id };
+  });
+}
+
+/** Drag and drop on the pipeline. Same rules as the stage menu. */
+export async function dragStage(leadId: number, stage: string) {
+  const fd = new FormData();
+  fd.set("id", String(leadId)); fd.set("stage", stage);
+  return setStage(fd);
 }

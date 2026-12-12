@@ -6,10 +6,11 @@ import { requireStaff } from "@/lib/admin/guard";
 import { formatIst, istDayKey, istLocalToUtc } from "@/lib/admin/ist";
 import { LEAD_SOURCES, LEAD_STAGES, initials, sourceLabel, stageLabel, rupees } from "@/lib/crm/format";
 import { ago, leadWhere, type LeadFilter } from "@/lib/crm/leads";
-import { setStage } from "../../_actions/leads";
+import { bulkLeads, setStage } from "../../_actions/leads";
 import { ActionForm } from "../../_components/ActionForm";
 import { Denied, Empty, PageHead, Pill } from "../../_components/ui";
 import css from "./leads.module.css";
+import { DragCard, DropCol } from "./Dnd";
 
 export const metadata = { title: "Leads", robots: { index: false, follow: false } };
 
@@ -62,7 +63,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         <div className="card kpi"><span className="eyebrow">Top source this month</span><strong>{top ? sourceLabel(top.source) : "None yet"}</strong>{top && <span className="meta">{top.n} lead{top.n === 1 ? "" : "s"}</span>}</div>
       </section>
       {tabs}
-      {view === "board" ? <Board canEdit={canEdit} staff={staff} /> : <Table sp={sp} staff={staff} />}
+      {view === "board" ? <Board canEdit={canEdit} staff={staff} /> : <Table sp={sp} staff={staff} canEdit={canEdit} />}
     </>
   );
 }
@@ -81,14 +82,14 @@ async function Board({ canEdit, staff }: { canEdit: boolean; staff: { id: string
       {LEAD_STAGES.map((st) => {
         const col = rows.filter((r) => r.stage === st.id);
         return (
-          <section key={st.id} className="col" aria-labelledby={`col-${st.id}`}>
+          <DropCol key={st.id} stage={st.id} label={st.label} enabled={canEdit}>
             <h2 id={`col-${st.id}`}>{st.label}<span className="count">{col.length}</span></h2>
             {(st.id === "won" || st.id === "lost") && <p className="meta">Last 30 days</p>}
             <ul>
               {col.slice(0, PER_COL).map((l) => {
                 const who = l.assignedTo ? names.get(l.assignedTo) : null;
                 return (
-                  <li key={l.id} className={`kcard ${css.card}`}>
+                  <DragCard key={l.id} id={l.id} stage={l.stage} enabled={canEdit} className={`kcard ${css.card}`}>
                     <Link href={`/admin/leads/${l.id}`}>{l.name}</Link>
                     <span className="meta">{sourceLabel(l.source)}{l.service ? ` · ${l.service}` : ""}</span>
                     <div className={css.foot}>
@@ -105,19 +106,19 @@ async function Board({ canEdit, staff }: { canEdit: boolean; staff: { id: string
                         <button className="btn sm">Move</button>
                       </ActionForm>
                     )}
-                  </li>
+                  </DragCard>
                 );
               })}
             </ul>
             {col.length > PER_COL && <Link className={css.more} href={`/admin/leads?view=table&stage=${st.id}`}>{col.length - PER_COL} more in the table</Link>}
-          </section>
+          </DropCol>
         );
       })}
     </div>
   );
 }
 
-async function Table({ sp, staff }: { sp: SP; staff: { id: string; name: string }[] }) {
+async function Table({ sp, staff, canEdit }: { sp: SP; staff: { id: string; name: string }[]; canEdit: boolean }) {
   const page = Math.max(1, Number(sp.page) || 1);
   const where = leadWhere(sp);
   const [rows, [{ n }]] = await Promise.all([
@@ -162,12 +163,14 @@ async function Table({ sp, staff }: { sp: SP; staff: { id: string; name: string 
       {rows.length === 0 ? (
         <div className="card"><Empty title={qs ? "No leads match these filters" : "No leads yet"}>{qs ? <Link href="/admin/leads?view=table">Clear filters</Link> : "Website forms, the chatbot and connectors will add leads here."}</Empty></div>
       ) : (
-        <div className="table-wrap card flush">
+        <ActionForm action={bulkLeads} success="Leads updated." label="Bulk update leads">
+        <div className="table-wrap card flush" tabIndex={0} role="region" aria-label="Leads table">
           <table className="table">
-            <thead><tr><th scope="col">Name</th><th scope="col">Source</th><th scope="col">Service</th><th scope="col">Stage</th><th scope="col">Assigned</th><th scope="col">Campaign</th><th scope="col" className="num">Value</th><th scope="col">Created</th></tr></thead>
+            <thead><tr>{canEdit && <th scope="col"><span className="sr-only">Select</span></th>}<th scope="col">Name</th><th scope="col">Source</th><th scope="col">Service</th><th scope="col">Stage</th><th scope="col">Assigned</th><th scope="col">Campaign</th><th scope="col" className="num">Value</th><th scope="col">Created</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
+                  {canEdit && <td><input type="checkbox" name="ids" value={r.id} aria-label={`Select ${r.name}`} /></td>}
                   <td><Link href={`/admin/leads/${r.id}`} className="strong">{r.name}</Link><div className="meta">{r.phone || r.email}</div></td>
                   <td>{sourceLabel(r.source)}</td>
                   <td>{r.service || "None"}</td>
@@ -181,6 +184,15 @@ async function Table({ sp, staff }: { sp: SP; staff: { id: string; name: string 
             </tbody>
           </table>
         </div>
+        {canEdit && (
+          <div className="card row-form" role="group" aria-label="With selected leads">
+            <label className="field"><span>With selected</span><select name="op" defaultValue="stage"><option value="stage">Move to stage</option><option value="assign">Assign to</option></select></label>
+            <label className="field"><span>Stage</span><select name="stage" defaultValue="contacted">{LEAD_STAGES.filter((x) => x.id !== "lost").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+            <label className="field"><span>Person</span><select name="userId" defaultValue=""><option value="">Nobody</option>{staff.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+            <button className="btn">Apply to selected</button>
+          </div>
+        )}
+        </ActionForm>
       )}
       {pages > 1 && (
         <nav className="pager" aria-label="Pages">

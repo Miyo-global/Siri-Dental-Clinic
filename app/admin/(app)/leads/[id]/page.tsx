@@ -4,11 +4,11 @@ import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { can } from "@/lib/permissions";
-import { requireStaff } from "@/lib/admin/guard";
+import { requireStaff, pgId } from "@/lib/admin/guard";
 import { formatIst, utcToIstLocal } from "@/lib/admin/ist";
 import { LEAD_SOURCES, LEAD_STAGES, responseTime, sourceLabel, stageLabel } from "@/lib/crm/format";
 import type { Utm } from "@/lib/db/schema";
-import { addLeadNote, assignLead, convertLead, setStage, updateLead, updateLeadPlan } from "../../../_actions/leads";
+import { addLeadNote, assignLead, mergeLeads, convertLead, setStage, updateLead, updateLeadPlan } from "../../../_actions/leads";
 import { ActionForm } from "../../../_components/ActionForm";
 import { Denied, PageHead, Pill } from "../../../_components/ui";
 import css from "../leads.module.css";
@@ -24,7 +24,7 @@ const UTM_LABELS: [keyof Utm, string][] = [
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireStaff();
   if (!can(s.role, "leads.view")) return <Denied what="leads" />;
-  const leadId = Number((await params).id);
+  const leadId = pgId((await params).id);
   if (!Number.isInteger(leadId) || leadId <= 0) notFound();
   const [[l], thread, staffAll] = await Promise.all([
     db().select({ lead: leads, patientCode: patients.code }).from(leads).leftJoin(patients, eq(patients.id, leads.patientId)).where(eq(leads.id, leadId)),
@@ -160,6 +160,17 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           </ActionForm>
         )}
       </section>
+      {edit && (
+        <section className="card stack" aria-labelledby="merge-h">
+          <h2 id="merge-h">Merge a duplicate</h2>
+          <p className="meta">Moves this lead&apos;s messages, tasks and visits into the lead you keep and marks this one lost as a duplicate. This lead is number {lead.id}.</p>
+          <ActionForm action={mergeLeads} success="Leads merged." redirectTo="/admin/leads/{id}" confirm="Merge this lead into the one you entered?" label="Merge duplicate lead">
+            <input type="hidden" name="id" value={lead.id} />
+            <label className="field"><span>Number of the lead to keep</span><input name="intoId" inputMode="numeric" required maxLength={10} /></label>
+            <div><button className="btn danger">Merge into that lead</button></div>
+          </ActionForm>
+        </section>
+      )}
     </>
   );
 }
