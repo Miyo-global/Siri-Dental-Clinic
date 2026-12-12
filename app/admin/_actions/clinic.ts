@@ -107,10 +107,10 @@ export async function saveClinic(fd: FormData) {
 
 export async function saveBranch(fd: FormData) {
   return act("crm.settings", async (s) => {
-    const d = z.object({ id: z.coerce.number().int().positive(), phone: opt(40), hours: z.string().trim().min(3, "Enter the opening hours.").max(120), active: check }).parse(formObj(fd));
-    const [row] = await db().update(schema.branches).set({ phone: d.phone, hours: d.hours, active: d.active }).where(eq(schema.branches.id, d.id)).returning({ id: schema.branches.id });
+    const d = z.object({ id: z.coerce.number().int().positive(), phone: opt(40), hours: z.string().trim().min(3, "Enter the opening hours.").max(120), chairs: z.coerce.number().int().min(1, "At least 1 chair.").max(50, "At most 50 chairs."), active: check }).parse(formObj(fd));
+    const [row] = await db().update(schema.branches).set({ phone: d.phone, hours: d.hours, chairs: d.chairs, active: d.active }).where(eq(schema.branches.id, d.id)).returning({ id: schema.branches.id });
     if (!row) throw new UserError("That branch no longer exists.");
-    await audit(s, "branch.update", "branch", d.id, { hours: d.hours, active: d.active });
+    await audit(s, "branch.update", "branch", d.id, { hours: d.hours, chairs: d.chairs, active: d.active });
   });
 }
 
