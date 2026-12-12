@@ -170,10 +170,6 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
       ) : null}
       <CtaBand />
       <div style={{ height: 80 }} />
-      <div className="mbar" role="group" aria-label="Quick actions">
-        <a className="btn btn-primary" href={BUSINESS.whatsapp} rel="noopener noreferrer">Book a visit</a>
-        <a className="btn btn-ghost" href={BUSINESS.whatsapp} rel="noopener noreferrer">WhatsApp</a>
-      </div>
     </BlogShell>
   );
 }

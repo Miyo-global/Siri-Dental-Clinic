@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CATEGORIES, SERVICES, serviceBySlug } from "@/lib/services";
+import { TREATMENTS, treatmentTitle } from "@/lib/miyapur";
 import { getUtm } from "@/lib/utm";
 import styles from "./site.module.css";
 
@@ -47,7 +47,7 @@ export function LeadForm({ id = "enquiry", source = "website" }: { id?: string; 
   useEffect(() => {
     const pick = (slug?: string) => {
       const f = form.current;
-      if (f && serviceBySlug(slug)) (f.elements.namedItem("service") as HTMLSelectElement).value = slug!;
+      if (f && TREATMENTS.some((t) => t.slug === slug)) (f.elements.namedItem("service") as HTMLSelectElement).value = slug!;
     };
     pick(new URLSearchParams(window.location.search).get("service") ?? undefined);
     const on = (e: Event) => {
@@ -67,11 +67,10 @@ export function LeadForm({ id = "enquiry", source = "website" }: { id?: string; 
     const f = e.currentTarget;
     const fd = new FormData(f);
     const val = (k: string) => String(fd.get(k) || "").trim();
-    const name = val("name"), phone = val("phone"), email = val("email");
+    const name = val("name"), phone = val("phone");
     const problem =
       name.length < 2 ? ["name", "Please tell us your name."] :
       digits(phone).length < 10 ? ["phone", "Please enter a 10-digit mobile number."] :
-      email && !/^\S+@\S+\.\S+$/.test(email) ? ["email", "That email address does not look right."] :
       fd.get("consent") !== "on" ? ["consent", "Please tick the box so we can contact you."] : null;
     if (problem) {
       setError(problem[1]);
@@ -80,10 +79,10 @@ export function LeadForm({ id = "enquiry", source = "website" }: { id?: string; 
     }
     setError("");
     setState("sending");
-    const svc = serviceBySlug(val("service"));
+    const t = TREATMENTS.find((x) => x.slug === val("service"));
     const r = await postLead({
-      name, phone, email: email || undefined, source,
-      service: svc?.leadService, message: val("message") || undefined,
+      name, phone, source,
+      service: t ? treatmentTitle(t) : undefined, message: `Callback request. Preferred time: ${val("time") || "Any time"}`,
       company: val("company"),
     });
     if (r.ok) setState("done");
@@ -94,7 +93,7 @@ export function LeadForm({ id = "enquiry", source = "website" }: { id?: string; 
     return (
       <div id={id} className={styles.formDone} role="status" tabIndex={-1} ref={(el) => el?.focus()}>
         <h3>Thank you.</h3>
-        <p>We will call you back soon.</p>
+        <p>We will call you back to confirm a time.</p>
       </div>
     );
   }
@@ -102,33 +101,30 @@ export function LeadForm({ id = "enquiry", source = "website" }: { id?: string; 
   return (
     <form id={id} ref={form} className={styles.form} onSubmit={submit} noValidate aria-describedby={`${id}-err`}>
       <div className={styles.two}>
-        <label>Your name<input name="name" autoComplete="name" required placeholder="Full name" /></label>
-        <label>Phone<input name="phone" type="tel" autoComplete="tel" inputMode="tel" required placeholder="10-digit mobile" /></label>
+        <label>Name<input name="name" autoComplete="name" required placeholder="Your name" /></label>
+        <label>Phone number<input name="phone" type="tel" autoComplete="tel" inputMode="tel" required placeholder="10-digit mobile" /></label>
       </div>
       <div className={styles.two}>
-        <label>Email <span className={styles.fine}>(optional)</span><input name="email" type="email" autoComplete="email" placeholder="you@example.com" /></label>
-        <label>Treatment
+        <label>Treatment you are asking about
           <select name="service" defaultValue="">
-            <option value="">Not sure yet</option>
-            {CATEGORIES.map((c) => (
-              <optgroup key={c.id} label={c.name}>
-                {SERVICES.filter((x) => x.category === c.id).map((x) => <option key={x.slug} value={x.slug}>{x.name}</option>)}
-              </optgroup>
-            ))}
+            <option value="">Not sure, a check-up</option>
+            {TREATMENTS.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}
           </select>
         </label>
+        <label>Preferred time
+          <select name="time" defaultValue="Any time">{["Any time", "Morning", "Afternoon", "Evening"].map((x) => <option key={x}>{x}</option>)}</select>
+        </label>
       </div>
-      <label>Message <span className={styles.fine}>(optional)</span><textarea name="message" maxLength={1000} placeholder="For example: a little nervous, prefer evenings" /></label>
       <input type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" className={styles.hp} />
       <label className={styles.check}>
         <input type="checkbox" name="consent" required />
-        <span>You can contact me on WhatsApp or phone about this enquiry.</span>
+        <span>Siri Dental Hospital may call or WhatsApp me about this visit.</span>
       </label>
       <p id={`${id}-err`} className={styles.err} role="alert" aria-live="assertive">{error}</p>
       <div>
-        <button className="btn btn-primary" type="submit" disabled={state === "sending"}>{state === "sending" ? "Sending..." : "Send enquiry"}</button>
+        <button className="btn btn-primary" type="submit" disabled={state === "sending"}>{state === "sending" ? "Sending..." : "Request Callback"}</button>
       </div>
-      <p className={styles.fine}>Your details go only to Siri Dental. See our <a href="/privacy">privacy policy</a>.</p>
+      <p className={styles.fine}>We use your number only to call you back about your visit. Read our <a href="/privacy">Privacy Policy</a>.</p>
     </form>
   );
 }

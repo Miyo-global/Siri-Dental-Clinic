@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { absUrl, BUSINESS, isBeta, PROD_ORIGIN } from "./site";
 
-export const SUFFIX = " | Siri Dental";
+export const SUFFIX = " | Siri Dental Hospital";
 export const DEFAULT_OG = "/og-default.jpg";
 
 export function fullTitle(page: string): string {
@@ -37,7 +37,7 @@ export function buildMetadata(m: BuildMeta): Metadata {
   const title = m.absoluteTitle ? m.title : fullTitle(m.title);
   const url = m.canonical || absUrl(m.path);
   const img = m.image ? (m.image.startsWith("http") ? m.image : absUrl(m.image)) : absUrl(DEFAULT_OG);
-  const alt = m.imageAlt || "Siri Dental, calm dental care across Andhra Pradesh and Telangana";
+  const alt = m.imageAlt || "Siri Dental Hospital, dentist at Allwyn X Roads, Miyapur";
   const robotsStr = isBeta ? "noindex,nofollow" : (m.robots || "index,follow");
   const index = !robotsStr.includes("noindex");
   const follow = !robotsStr.includes("nofollow");
@@ -49,7 +49,7 @@ export function buildMetadata(m: BuildMeta): Metadata {
     openGraph: {
       type: m.type || "website",
       title, description: fitDescription(m.description), url,
-      siteName: "Siri Dental", locale: "en_IN",
+      siteName: "Siri Dental Hospital", locale: "en_IN",
       images: [{ url: img, width: 1200, height: 630, alt }],
       ...(m.type === "article" && m.article ? {
         publishedTime: m.article.publishedTime, modifiedTime: m.article.modifiedTime,
@@ -72,22 +72,19 @@ export function orgJsonLd() {
       url: `${PROD_ORIGIN}/`,
       logo: absUrl("/logo.png"),
       image: absUrl(DEFAULT_OG),
-      description: "Calm dental care across Andhra Pradesh and Telangana. No rush, no surprises, every step explained before we begin.",
-      telephone: BUSINESS.phone,
-      priceRange: "₹₹",
+      description: "Dental clinic at Allwyn X Roads, Miyapur, beside Axis Bank. Every step explained in plain words before treatment starts.",
+      telephone: BUSINESS.phoneIntl,
       address: {
         "@type": "PostalAddress", streetAddress: BUSINESS.street, addressLocality: BUSINESS.locality,
         addressRegion: BUSINESS.region, postalCode: BUSINESS.postalCode, addressCountry: BUSINESS.country,
       },
-      geo: { "@type": "GeoCoordinates", latitude: BUSINESS.geo.lat, longitude: BUSINESS.geo.lng },
-      openingHoursSpecification: BUSINESS.openingHoursSpec.map((o) => ({ "@type": "OpeningHoursSpecification", ...o })),
-      sameAs: BUSINESS.sameAs,
+      areaServed: BUSINESS.areas.map((name) => ({ "@type": "Place", name })),
     },
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
       "@id": `${PROD_ORIGIN}/#website`,
-      name: "Siri Dental",
+      name: "Siri Dental Hospital",
       url: `${PROD_ORIGIN}/`,
       inLanguage: "en-IN",
       publisher: { "@id": ORG_ID },

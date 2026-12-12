@@ -1,4 +1,7 @@
 import { sitemapData } from "@/lib/content";
+import { AREAS, TREATMENTS } from "@/lib/miyapur";
+
+const MIYAPUR = new Date("2026-12-10");
 import { isBeta, PROD_ORIGIN, SITE_URL } from "@/lib/site";
 
 export const revalidate = 3600;
@@ -13,12 +16,12 @@ export async function GET() {
   const entries: { loc: string; lastmod: Date; image?: string | null }[] = [
     { loc: u("/"), lastmod: d.latest || now },
     { loc: u("/blogs"), lastmod: d.latest || now },
-    { loc: u("/treatments"), lastmod: new Date("2026-12-04") },
-    { loc: u("/contact"), lastmod: new Date("2026-12-04") },
-    { loc: u("/locations"), lastmod: new Date("2026-12-05") },
-    { loc: u("/doctors"), lastmod: new Date("2026-12-05") },
-    { loc: u("/about"), lastmod: new Date("2026-12-05") },
-    { loc: u("/book"), lastmod: new Date("2026-12-05") },
+    { loc: u("/treatments"), lastmod: MIYAPUR },
+    ...TREATMENTS.map((t) => ({ loc: u(`/treatments/${t.slug}`), lastmod: MIYAPUR })),
+    ...AREAS.map((a) => ({ loc: u(`/${a.slug}`), lastmod: MIYAPUR })),
+    { loc: u("/contact"), lastmod: MIYAPUR },
+    { loc: u("/about"), lastmod: MIYAPUR },
+    { loc: u("/book"), lastmod: MIYAPUR },
     ...d.posts.map((p) => ({ loc: u(`/blogs/${p.slug}`), lastmod: p.updatedAt, image: p.coverImage })),
     ...d.categories.map((c) => ({ loc: u(`/blogs/category/${c.slug}`), lastmod: c.lastmod })),
     ...d.tags.map((t) => ({ loc: u(`/blogs/tag/${t.slug}`), lastmod: t.lastmod })),

@@ -6,7 +6,7 @@ export const revalidate = 3600;
 
 export const metadata: Metadata = buildMetadata({
   title: "Dental questions, answered calmly",
-  description: "Plain-language dental guides from Siri Dental across Andhra Pradesh and Telangana, reviewed by our dentists. Root canals, braces, implants, kids' teeth, and how to feel less nervous.",
+  description: "Plain-language dental guides from Siri Dental Hospital, Miyapur, reviewed by our dentists. Root canals, braces, implants, kids' teeth, and how to feel less nervous.",
   path: "/blogs",
 });
 

@@ -27,7 +27,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main id="main" className="center-page auth-split">
       <aside className="auth-brand" aria-label="Who signs in here">
-        <p className="auth-logo"><span className="brand-mark" aria-hidden>S</span> Siri Dental <small>Clinic CRM</small></p>
+        <p className="auth-logo"><img className="brand-mark" src="/icon.svg" alt="" aria-hidden /> Siri Dental <small>Clinic CRM</small></p>
         <h2>One sign-in for every role</h2>
         <p>Use your own email or mobile. What you see after signing in depends on your role.</p>
         <ul className="auth-roles">

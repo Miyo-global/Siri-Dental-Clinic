@@ -1,5 +1,5 @@
 (() => {
-  const CLINIC_WA = '910000000000';
+  const CLINIC_WA = '917842046626';
   const VIDEO_URL = '/assets/hero-scrub.mp4';
   const VIDEO_BYTES = 5114868;
 
@@ -217,15 +217,14 @@
   applyHeroMode();
 
   const form = $('#form');
-  const min = new Date(); form.day.min = min.toISOString().slice(0, 10);
-  // A day-only request is saved as a lead; exact times are picked on /book. WhatsApp stays as the fallback.
+  // Callback request (name, phone, treatment, preferred time) is saved as a lead. WhatsApp stays as the fallback.
   const okEl = $('#ok');
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const bad = [...form.querySelectorAll('[required]')].find(i => !i.value.trim());
     if (bad) { bad.focus(); bad.reportValidity?.(); return; }
     const d = Object.fromEntries(new FormData(form));
-    const msg = `Hello Siri Dental, I'd like to book a visit.\nName: ${d.name}\nPhone: ${d.phone}\nPreferred day: ${d.day}\nAbout: ${d.topic}` + (d.note ? `\nNote: ${d.note}` : '');
+    const msg = `Hello Siri Dental Hospital, please call me back.\nName: ${d.name}\nPhone: ${d.phone}\nTreatment: ${d.topic}\nPreferred time: ${d.time}`;
     let utm = {};
     try { utm = JSON.parse(sessionStorage.getItem('sd-utm') || '{}'); } catch (_) {}
     const btn = form.querySelector('button[type=submit]');
@@ -234,7 +233,7 @@
     try {
       const res = await fetch('/api/leads', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: d.name, phone: d.phone, source: 'booking_widget', service: d.topic, message: `Preferred day: ${d.day}` + (d.note ? `\n${d.note}` : ''), utm, intent: 'booking', company: d.company || '' })
+        body: JSON.stringify({ name: d.name, phone: d.phone, source: 'booking_widget', service: d.topic, message: `Callback request. Preferred time: ${d.time}`, utm, intent: 'booking', company: d.company || '' })
       });
       saved = res.ok;
     } catch (_) {}
@@ -243,7 +242,7 @@
     wa.href = `https://wa.me/${CLINIC_WA}?text=${encodeURIComponent(msg)}`;
     wa.target = '_blank'; wa.rel = 'noopener'; wa.textContent = 'Message us on WhatsApp';
     okEl.textContent = saved
-      ? 'Thank you, we have your request and will call you back to fix a time. Want an exact time now? Pick one at siridental.clinic/book, or '
+      ? 'Thank you. We will call you back to confirm a time. You can also '
       : 'We could not send your request just now. Please ';
     okEl.append(wa, '.');
     form.classList.add('sent');
