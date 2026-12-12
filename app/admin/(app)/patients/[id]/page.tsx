@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { and, asc, desc, eq, or } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { can } from "@/lib/permissions";
-import { requireStaff } from "@/lib/admin/guard";
+import { requireStaff, pgId } from "@/lib/admin/guard";
 import { formatIst, formatIstDate } from "@/lib/admin/ist";
 import { initials, rupees, sourceLabel, stageLabel } from "@/lib/crm/format";
 import {
@@ -18,6 +18,9 @@ import { ActionForm } from "../../../_components/ActionForm";
 import { Denied, Empty, PageHead, Pill } from "../../../_components/ui";
 import { PlanItemForm } from "./PlanItemForm";
 import { FileUploader } from "./FileUploader";
+import { ClinicalSections } from "./Clinical";
+import { acceptPlan, setPlanPhase } from "../../../_actions/clinical";
+import { phaseTotals } from "@/lib/crm/clinical";
 import { r2Configured } from "@/lib/r2";
 import { fileKindLabel, fileSize, isImageMime } from "@/lib/crm/patient-files";
 import css from "../patients.module.css";
@@ -33,7 +36,7 @@ const noteLabel = (k: string) => NOTE_KINDS.find((n) => n.id === k)?.label ?? k;
 export default async function PatientPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireStaff();
   if (!can(s.role, "patients.view")) return <Denied what="patient records" />;
-  const id = Number((await params).id);
+  const id = pgId((await params).id);
   if (!Number.isInteger(id) || id < 1) notFound();
   if (!(await canSeePatient(s, id))) notFound(); // also hides whether a record outside your scope exists
   await audit(s, "patient.view", "patient", id);
@@ -85,21 +88,9 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
   const balance = invs.filter((i) => i.status === "issued" || i.status === "partially_paid").reduce((a, i) => a + i.totalPaise - i.paidPaise, 0);
   const hidden = (kind: string) => !clinical && RESTRICTED_NOTE_KINDS.includes(kind);
 
-  // Teeth in the plan: open items highlighted, finished ones marked done.
-  const toothState = new Map<number, { cls: string; label: string[] }>();
-  for (const { i } of plan) {
-    if (i.status === "cancelled") continue;
-    for (const t of parseTeeth(i.tooth)) {
-      const cur = toothState.get(t) ?? { cls: css.done, label: [] };
-      if ((OPEN_PLAN as readonly string[]).includes(i.status)) cur.cls = css.on;
-      cur.label.push(`${i.title} (${planStatusLabel(i.status).toLowerCase()})`);
-      toothState.set(t, cur);
-    }
-  }
-  const tooth = (n: number) => {
-    const st = toothState.get(n);
-    return <li key={n} className={st?.cls} aria-label={st ? `Tooth ${n}: ${st.label.join("; ")}` : `Tooth ${n}: nothing planned`} title={st?.label.join("; ")}>{n}</li>;
-  };
+  const planned = [...new Set(plan.filter(({ i }) => (OPEN_PLAN as readonly string[]).includes(i.status)).flatMap(({ i }) => parseTeeth(i.tooth)))];
+  const phases = phaseTotals(plan.map((r) => r.i));
+  const proposed = plan.some(({ i }) => i.status === "proposed");
 
   type Ev = { at: Date; kind: string; text: string };
   const timeline: Ev[] = [
@@ -123,7 +114,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
 
       {mergedTo[0] && <p className="card notice" role="status">This record was merged into <Link href={`/admin/patients/${mergedTo[0].id}`}>{mergedTo[0].code}</Link>. New activity belongs there.</p>}
       <nav className="jump" aria-label="Sections of this record">
-        {[["visits-h", "Visits"], ["plan-h", "Plan"], ["notes-h", "Notes"], ["inv-h", "Invoices"], ["img-h", "X-rays and photos"], ["msg-h", "Messages"], ["tl-h", "Timeline"]].map(([h, l]) => <a key={h} href={`#${h}`}>{l}</a>)}
+        {[["visits-h", "Visits"], ["plan-h", "Plan"], ["chart-h", "Chart"], ["rx-h", "Prescriptions"], ["forms-h", "Forms"], ["recall-h", "Recalls"], ["notes-h", "Notes"], ["inv-h", "Invoices"], ["img-h", "X-rays and photos"], ["msg-h", "Messages"], ["tl-h", "Timeline"]].map(([h, l]) => <a key={h} href={`#${h}`}>{l}</a>)}
       </nav>
       <section className="card stack" aria-label="Patient profile">
         <div className={css.head}>
@@ -178,17 +169,25 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
             );
           })()}
           <section className="card stack" aria-labelledby="plan-h">
-            <div className="row between"><h2 id="plan-h">Treatment plan</h2><span className="meta">Open items: <strong className="num">{rupees(openTotal)}</strong></span></div>
+            <div className="row between"><h2 id="plan-h">Treatment plan</h2><span className="row"><span className="meta">Open items: <strong className="num">{rupees(openTotal)}</strong></span>{plan.length > 0 && <Link className="btn sm" href={`/admin/patients/${id}/estimate`}>Estimate</Link>}</span></div>
             {plan.length === 0 ? <p className="meta">No plan items yet.</p> : (
               <div className="table-wrap">
                 <table className="table">
-                  <thead><tr><th scope="col">Treatment</th><th scope="col">Tooth</th><th scope="col">Status</th><th scope="col" className="num">Price</th>{clinical && <th scope="col"><span className="sr-only">Remove</span></th>}</tr></thead>
+                  <thead><tr><th scope="col">Treatment</th><th scope="col" className="num">Phase</th><th scope="col">Tooth</th><th scope="col">Status</th><th scope="col" className="num">Price</th>{clinical && <th scope="col"><span className="sr-only">Remove</span></th>}</tr></thead>
                   <tbody>
                     {plan.map(({ i, doctor }) => {
                       const st = PLAN_STATUSES.find((x) => x.id === i.status);
                       return (
                         <tr key={i.id}>
                           <td>{i.title}<div className="meta">{doctor ?? "Doctor not assigned"}</div></td>
+                          <td className="num">{clinical ? (
+                            <ActionForm action={setPlanPhase} className="inline" success="Phase updated.">
+                              <input type="hidden" name="id" value={i.id} />
+                              <label className="sr-only" htmlFor={`ph-${i.id}`}>Phase of {i.title}</label>
+                              <select id={`ph-${i.id}`} name="phase" defaultValue={i.phase} className="sm">{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+                              <button className="btn sm">Set</button>
+                            </ActionForm>
+                          ) : i.phase}</td>
                           <td className="num">{i.tooth ?? ""}</td>
                           <td>{clinical ? (
                             <ActionForm action={setPlanItemStatus} className="inline" success="Status updated.">
@@ -212,8 +211,17 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
                 </table>
               </div>
             )}
+            {phases.length > 1 && <p className={css.phase}>{phases.map((p) => `Phase ${p.phase}: ${rupees(p.paise)}`).join(" · ")}</p>}
+            {canEdit && proposed && (
+              <ActionForm action={acceptPlan} success="Plan accepted." confirm="Mark every proposed item as accepted by the patient?" label="Accept plan">
+                <input type="hidden" name="patientId" value={id} />
+                <button className="btn">Patient accepted the plan</button>
+              </ActionForm>
+            )}
             {clinical && <PlanItemForm patientId={id} treatments={cat} doctors={docs} defaultDoctor={pt.doctorId} />}
           </section>
+
+          <ClinicalSections s={s} id={id} dob={pt.dob} planned={planned} doctors={docs} defaultDoctor={pt.doctorId} />
 
           <section className="card stack" aria-labelledby="notes-h">
             <h2 id="notes-h">Clinical notes</h2>
@@ -327,16 +335,6 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
                 {r2Configured() ? <FileUploader patientId={id} /> : <p className="meta">File storage is not set up yet. Ask the owner to add the R2 keys.</p>}
               </>
             )}
-          </section>
-
-          <section className="card stack" aria-labelledby="chart-h">
-            <h2 id="chart-h">Teeth in the plan</h2>
-            <div className={css.odonto} role="group" aria-label="Tooth chart, FDI numbering">
-              <span className="meta">Upper</span>
-              <ul className={css.arch}>{FDI_UPPER.map(tooth)}</ul>
-              <ul className={css.arch}>{FDI_LOWER.map(tooth)}</ul>
-              <span className="meta">Lower. Filled: planned or in progress. Outlined green: done.</span>
-            </div>
           </section>
 
           <section className="card stack" aria-labelledby="msg-h">
