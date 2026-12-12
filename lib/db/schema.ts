@@ -272,6 +272,7 @@ export const branches = pgTable("branches", {
   pincode: text("pincode"),
   phone: text("phone"),
   hours: text("hours").notNull().default("9:30 AM to 9:00 PM, all days"),
+  chairs: integer("chairs").notNull().default(3),
   active: boolean("active").notNull().default(true),
   sort: integer("sort").notNull().default(0),
 });
@@ -368,6 +369,8 @@ export const planItems = pgTable("plan_items", {
   doctorId: integer("doctor_id").references(() => doctors.id, { onDelete: "set null" }),
   status: planStatusEnum("status").notNull().default("proposed"),
   pricePaise: integer("price_paise").notNull().default(0),
+  phase: integer("phase").notNull().default(1),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("plan_items_patient_idx").on(t.patientId)]);
@@ -563,6 +566,7 @@ export const appointments = pgTable("appointments", {
   endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
   status: appointmentStatusEnum("status").notNull().default("booked"),
   kind: text("kind").notNull().default("booked"),
+  chair: integer("chair"),
   source: text("source").notNull().default("staff"),
   notes: text("notes"),
   arrivedAt: timestamp("arrived_at", { withTimezone: true }),
@@ -606,4 +610,140 @@ export const doctorLeave = pgTable("doctor_leave", {
   toDate: text("to_date").notNull(),
   reason: text("reason"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/* --------------------------------------------------------- Clinical and clinic operations (0008) */
+
+const created = () => ({
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One finding on one tooth. The chart shows the latest finding per tooth; older rows are history. */
+export const toothConditions = pgTable("tooth_conditions", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  tooth: integer("tooth").notNull(),
+  condition: text("condition").notNull(),
+  surfaces: text("surfaces"),
+  note: text("note"),
+  ...created(),
+}, (t) => [index("tooth_conditions_patient_idx").on(t.patientId)]);
+
+export type RxLine = { drug: string; dose?: string; freq?: string; days?: number; note?: string };
+export const prescriptions = pgTable("prescriptions", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  doctorId: integer("doctor_id").references(() => doctors.id, { onDelete: "set null" }),
+  items: jsonb("items").$type<RxLine[]>().notNull().default([]),
+  advice: text("advice"),
+  ...created(),
+}, (t) => [index("prescriptions_patient_idx").on(t.patientId)]);
+
+export const formTemplates = pgTable("form_templates", {
+  id: serial("id").primaryKey(),
+  kind: text("kind").notNull().default("consent"),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  active: boolean("active").notNull().default(true),
+  ...created(),
+});
+
+/** A signed copy. Title and body are copied so later template edits never change what the patient signed. */
+export const formResponses = pgTable("form_responses", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  templateId: integer("template_id").references(() => formTemplates.id, { onDelete: "set null" }),
+  kind: text("kind").notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  answers: jsonb("answers").$type<Record<string, string>>().notNull().default({}),
+  signedName: text("signed_name").notNull(),
+  signature: text("signature"),
+  ...created(),
+}, (t) => [index("form_responses_patient_idx").on(t.patientId)]);
+
+export const recalls = pgTable("recalls", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  dueOn: text("due_on").notNull(),
+  reason: text("reason").notNull(),
+  status: text("status").notNull().default("due"),
+  note: text("note"),
+  ...created(),
+}, (t) => [index("recalls_due_idx").on(t.status, t.dueOn)]);
+
+export const labOrders = pgTable("lab_orders", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  lab: text("lab").notNull(),
+  work: text("work").notNull(),
+  teeth: text("teeth"),
+  shade: text("shade"),
+  sentOn: text("sent_on").notNull(),
+  dueOn: text("due_on"),
+  status: text("status").notNull().default("sent"),
+  costPaise: integer("cost_paise").notNull().default(0),
+  note: text("note"),
+  ...created(),
+}, (t) => [index("lab_orders_status_idx").on(t.status)]);
+
+export const inventoryItems = pgTable("inventory_items", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  unit: text("unit").notNull().default("pcs"),
+  qty: integer("qty").notNull().default(0),
+  minQty: integer("min_qty").notNull().default(0),
+  costPaise: integer("cost_paise").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+  ...created(),
+});
+
+export const expenses = pgTable("expenses", {
+  id: serial("id").primaryKey(),
+  spentOn: text("spent_on").notNull(),
+  category: text("category").notNull(),
+  vendor: text("vendor"),
+  amountPaise: integer("amount_paise").notNull(),
+  note: text("note"),
+  ...created(),
+}, (t) => [index("expenses_spent_idx").on(t.spentOn)]);
+
+export const reviews = pgTable("reviews", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").references(() => patients.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  rating: integer("rating").notNull(),
+  source: text("source").notNull().default("google"),
+  body: text("body"),
+  status: text("status").notNull().default("new"),
+  ...created(),
+});
+
+export const membershipPlans = pgTable("membership_plans", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  pricePaise: integer("price_paise").notNull(),
+  months: integer("months").notNull().default(12),
+  benefits: text("benefits"),
+  active: boolean("active").notNull().default(true),
+  ...created(),
+});
+
+export const memberships = pgTable("memberships", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  planId: integer("plan_id").notNull().references(() => membershipPlans.id, { onDelete: "restrict" }),
+  startsOn: text("starts_on").notNull(),
+  endsOn: text("ends_on").notNull(),
+  status: text("status").notNull().default("active"),
+  ...created(),
+}, (t) => [index("memberships_patient_idx").on(t.patientId)]);
+
+/** Failed staff sign-ins per email, for the lockout. */
+export const signinFailures = pgTable("signin_failures", {
+  email: text("email").primaryKey(),
+  count: integer("count").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
