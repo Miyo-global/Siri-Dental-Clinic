@@ -87,6 +87,9 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
   const openTotal = openPlanTotal(plan.map((r) => r.i));
   const balance = invs.filter((i) => i.status === "issued" || i.status === "partially_paid").reduce((a, i) => a + i.totalPaise - i.paidPaise, 0);
   const hidden = (kind: string) => !clinical && RESTRICTED_NOTE_KINDS.includes(kind);
+  // Non-clinicians get no trace of restricted notes (no kind, teeth, time or author), only a count.
+  const shownNotes = notes.filter(({ n }) => !hidden(n.kind));
+  const restrictedCount = notes.length - shownNotes.length;
 
   const planned = [...new Set(plan.filter(({ i }) => (OPEN_PLAN as readonly string[]).includes(i.status)).flatMap(({ i }) => parseTeeth(i.tooth)))];
   const phases = phaseTotals(plan.map((r) => r.i));
@@ -94,7 +97,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
 
   type Ev = { at: Date; kind: string; text: string };
   const timeline: Ev[] = [
-    ...notes.map(({ n, author }) => ({ at: n.createdAt, kind: noteLabel(n.kind), text: hidden(n.kind) ? `Added by ${author ?? "staff"}` : `${n.body.slice(0, 140)}${n.body.length > 140 ? "…" : ""}` })),
+    ...shownNotes.map(({ n }) => ({ at: n.createdAt, kind: noteLabel(n.kind), text: `${n.body.slice(0, 140)}${n.body.length > 140 ? "…" : ""}` })),
     ...plan.map(({ i }) => ({ at: i.updatedAt, kind: "Treatment plan", text: `${i.title}${i.tooth ? ` (tooth ${i.tooth})` : ""}: ${planStatusLabel(i.status)}` })),
     ...invs.map((i) => ({ at: i.createdAt, kind: "Invoice", text: `${i.number}, ${rupees(i.totalPaise)}, ${INVOICE_STATUS[i.status]?.label ?? i.status}` })),
     ...visits.map((v) => ({ at: v.startsAt, kind: v.kind === "walk_in" ? "Walk-in" : "Visit", text: `${v.branch}${v.doctor ? `, ${v.doctor}` : ""}: ${apptStatus(v.status).label}` })),
@@ -236,12 +239,13 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
                 <div><button className="btn primary">Save note</button></div>
               </ActionForm>
             )}
-            {notes.length === 0 ? <p className="meta">No notes yet.</p> : (
+            {restrictedCount > 0 && <p className={css.restricted}>{restrictedCount} clinical {restrictedCount === 1 ? "note is" : "notes are"} visible to clinicians only.</p>}
+            {shownNotes.length === 0 ? (restrictedCount ? null : <p className="meta">No notes yet.</p>) : (
               <ul className="timeline">
-                {notes.map(({ n, author }) => (
+                {shownNotes.map(({ n, author }) => (
                   <li key={n.id}>
                     <div className="row between"><strong>{noteLabel(n.kind)}{n.teeth ? `, teeth ${n.teeth}` : ""}</strong><span className="meta">{formatIst(n.createdAt)}</span></div>
-                    {hidden(n.kind) ? <p className={css.restricted}>Restricted to clinicians</p> : <p className={css.note}>{n.body}</p>}
+                    <p className={css.note}>{n.body}</p>
                     <span className="meta">By {author ?? "a former staff member"}</span>
                   </li>
                 ))}
