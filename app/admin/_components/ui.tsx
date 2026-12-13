@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { forbidden } from "next/navigation";
 import type { ReactNode } from "react";
 
 export const STATUS: Record<string, { label: string; tone: string; icon: string }> = {
@@ -42,7 +43,12 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   );
 }
 
-export function Denied({ what = "this page" }: { what?: string }) {
+/**
+ * "Permission needed". As a whole page it answers 403 (forbidden() renders app/admin/(app)/forbidden.tsx).
+ * Pass inline for a section inside a page the person may otherwise see.
+ */
+export function Denied({ what = "this page", inline = false }: { what?: string; inline?: boolean }) {
+  if (!inline) forbidden();
   return (
     <div className="card denied" role="alert">
       <p className="eyebrow">Permission needed</p>

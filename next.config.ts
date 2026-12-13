@@ -20,6 +20,7 @@ const csp = [
 ].join("; ");
 
 const config: NextConfig = {
+  experimental: { authInterrupts: true }, // forbidden() gives permission pages a real 403
   poweredByHeader: false,
   trailingSlash: false,
   images: {

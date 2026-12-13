@@ -89,7 +89,7 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
       {view === "day" && <DayList s={s} day={day} today={today} branchId={branchId} doctorId={doctorId} editable={editable} newHref={newHref} />}
       {view === "week" && <WeekGrid s={s} day={day} today={today} branchId={branchId} doctorId={doctorId} editable={editable} newHref={newHref} keep={keep} />}
       {view === "requests" && <Requests s={s} today={today} doctors={opts.doctors} editable={editable} />}
-      {view === "waitlist" && (can(s.role, "patients.all") ? <Waitlist /> : <Denied what="the waitlist" />)}
+      {view === "waitlist" && (can(s.role, "patients.all") ? <Waitlist /> : <Denied what="the waitlist" inline />)}
     </>
   );
 }
