@@ -72,7 +72,7 @@ function makeAuth() {
       },
     },
     session: { expiresIn: 60 * 60 * 12, updateAge: 60 * 60, cookieCache: { enabled: false } },
-    user: { additionalFields: { role: { type: "string", required: false, defaultValue: "writer", input: false }, active: { type: "boolean", required: false, defaultValue: true, input: false }, branchIds: { type: "json", required: false, input: false } } },
+    user: { additionalFields: { role: { type: "string", required: false, defaultValue: "patient", input: false }, active: { type: "boolean", required: false, defaultValue: true, input: false }, branchIds: { type: "json", required: false, input: false } } },
     rateLimit: {
       enabled: true,
       storage: "database",
@@ -138,5 +138,5 @@ export const getStaff = cache(async (): Promise<StaffSession | null> => {
   if (!s) return null;
   const u = s.user as typeof s.user & { role?: Role; active?: boolean; branchIds?: number[] };
   if (u.active === false) return null;
-  return { userId: u.id, email: u.email, name: u.name, role: (u.role as Role) || "writer", branchIds: Array.isArray(u.branchIds) ? u.branchIds : [] };
+  return { userId: u.id, email: u.email, name: u.name, role: (u.role as Role) || "patient", branchIds: Array.isArray(u.branchIds) ? u.branchIds : [] };
 });

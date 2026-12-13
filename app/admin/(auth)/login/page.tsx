@@ -10,11 +10,8 @@ const ROLE_HINT: [Role, string][] = [
   ["receptionist", "Front desk: leads, bookings, check-in, invoices"],
   ["doctor", "Their own patients, visits and notes"],
   ["assistant", "Patients of their branch, chairside"],
-  ["marketing", "Leads, campaigns, reports and the blog"],
+  ["marketing", "Leads, campaigns, reports and the whole blog: write, review, publish"],
   ["support", "Read-only help desk, every page logged"],
-  ["editor", "Publishes and manages the blog"],
-  ["reviewer", "Checks posts before they go live"],
-  ["writer", "Drafts blog posts"],
 ];
 import { LoginForm } from "./LoginForm";
 

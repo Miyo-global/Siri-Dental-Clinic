@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { auth, getStaff } from "@/lib/auth";
 import { rateLimit } from "@/lib/ratelimit";
 import { act, formObj, UserError, type Result } from "@/lib/admin/guard";
-import { canAssign, canManage, ROLES, type Role } from "@/lib/permissions";
+import { ASSIGNABLE_ROLES, canAssign, canManage, ROLES, type Role } from "@/lib/permissions";
 import { normalizePhone } from "@/lib/crm/format";
 
 const { settings, user, session } = schema;
@@ -50,7 +50,7 @@ export async function deleteSetting(fd: FormData) {
 
 export async function inviteUser(fd: FormData) {
   return act("users.manage", async (s) => {
-    const d = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid email."), role: z.enum(ROLES), phone: z.string().optional() }).parse(formObj(fd));
+    const d = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid email."), role: z.enum(ASSIGNABLE_ROLES as [Role, ...Role[]]), phone: z.string().optional() }).parse(formObj(fd));
     const phone = d.phone?.trim() ? normalizePhone(d.phone) : null;
     if (d.phone?.trim() && !phone) throw new UserError("Enter a valid mobile number, like 98480 12345.");
     assignable(s.role, d.role);
@@ -73,7 +73,7 @@ export async function revokeInvite(fd: FormData) {
 
 export async function setUserRole(fd: FormData) {
   return act("users.manage", async (s) => {
-    const d = z.object({ id: z.string().min(1), role: z.enum(ROLES) }).parse(formObj(fd));
+    const d = z.object({ id: z.string().min(1), role: z.enum(ASSIGNABLE_ROLES as [Role, ...Role[]]) }).parse(formObj(fd));
     if (d.id === s.userId) throw new UserError("You cannot change your own role.");
     await managedTarget(s.role, d.id);
     assignable(s.role, d.role);
@@ -148,9 +148,9 @@ export async function setupAccount(fd: FormData): Promise<Result> {
     const [invite] = await db().select().from(settings).where(eq(settings.key, `invite:${d.email}`));
     if (n > 0 && !invite) return generic;
     const iv = (invite?.value ?? {}) as { role?: (typeof ROLES)[number]; phone?: string | null; branchIds?: number[] };
-    const role = n === 0 ? "owner" : (iv.role ?? "writer");
+    const role = n === 0 ? "owner" : (iv.role ?? "patient");
     await auth().api.signUpEmail({ body: { email: d.email, password: d.password, name: d.name } });
-    const [created] = await db().update(user).set({ role: ROLES.includes(role) ? role : "writer", phone: iv.phone ?? null, branchIds: iv.branchIds ?? [], updatedAt: new Date() })
+    const [created] = await db().update(user).set({ role: ROLES.includes(role) ? role : "patient", phone: iv.phone ?? null, branchIds: iv.branchIds ?? [], updatedAt: new Date() })
       .where(eq(user.email, d.email)).returning({ id: user.id });
     if (invite) await db().delete(settings).where(eq(settings.key, invite.key));
     await audit(created ? { userId: created.id, email: d.email } : null, n === 0 ? "user.setup_first_admin" : "user.setup_invited", "user", d.email, { role });

@@ -1,6 +1,6 @@
 import { asc, like } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { can, canAssign, canManage, ROLES, ROLE_LABEL, type Action, type Role } from "@/lib/permissions";
+import { ASSIGNABLE_ROLES, can, canAssign, canManage, ROLES, ROLE_LABEL, type Action, type Role } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
 import { formatIstDate } from "@/lib/admin/ist";
 import { inviteUser, revokeInvite, setUserAccess, setUserActive, setUserRole } from "../../_actions/admin";
@@ -21,7 +21,7 @@ const MATRIX_ROWS: [Action, string][] = [
 ];
 
 const RoleSelect = ({ v, actor }: { v?: string; actor: Role }) => (
-  <select name="role" defaultValue={v || "receptionist"} aria-label="Role">{ROLES.filter((r) => canAssign(actor, r) && (r !== "patient" || v === "patient")).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
+  <select name="role" defaultValue={v || "receptionist"} aria-label="Role">{ASSIGNABLE_ROLES.filter((r) => canAssign(actor, r) && (r !== "patient" || v === "patient")).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
 );
 
 function BranchPicker({ br, sel = [] }: { br: { id: number; name: string }[]; sel?: number[] }) {

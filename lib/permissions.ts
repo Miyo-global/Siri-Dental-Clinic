@@ -4,8 +4,12 @@ export type Role = (typeof ROLES)[number];
 export const ROLE_LABEL: Record<Role, string> = {
   owner: "Super admin", admin: "Admin", manager: "Manager", receptionist: "Receptionist", doctor: "Doctor", assistant: "Assistant",
   marketing: "Marketing", support: "Support", patient: "Patient",
-  editor: "Editor", reviewer: "Reviewer", writer: "Writer",
+  // Old blog roles, merged into Marketing (Tarun, 2026-12-13). Kept so existing accounts keep working.
+  editor: "Marketing", reviewer: "Marketing", writer: "Marketing",
 };
+
+/** Roles that can be given to people. The old blog roles are folded into Marketing. */
+export const ASSIGNABLE_ROLES = ROLES.filter((r) => r !== "editor" && r !== "reviewer" && r !== "writer");
 
 const BLOG_WRITER = ["post.create", "post.edit_own", "post.submit", "media.upload"] as const;
 const BLOG_EDITOR = [
@@ -25,6 +29,8 @@ export type Action =
 // post.custom_html (raw HTML/CSS/JS blocks in posts) belongs to owner and admin only.
 const EVERYTHING: Action[] = [...BLOG_EDITOR, ...CRM_ALL, "settings.manage", "users.manage", "audit.view", "post.custom_html"];
 
+const MARKETING: readonly Action[] = ["crm.view", "leads.view", "leads.edit", "inbox.use", "reports.view", "automations.manage", "campaigns.manage", ...BLOG_EDITOR];
+
 const MATRIX: Record<Role, readonly Action[]> = {
   owner: EVERYTHING,
   admin: EVERYTHING,
@@ -38,14 +44,15 @@ const MATRIX: Record<Role, readonly Action[]> = {
   // Assistant: chairside help in their branches (check in, seat, finish), no clinical notes.
   assistant: ["crm.view", "patients.view", "appointments.view", "appointments.edit"],
   // Marketing: leads and campaigns, no clinical data and no patient records.
-  marketing: ["crm.view", "leads.view", "leads.edit", "inbox.use", "reports.view", "automations.manage", "campaigns.manage", ...BLOG_EDITOR],
+  marketing: MARKETING,
   // Vendor support: read only, every page view is written to the audit log.
   support: ["crm.view", "leads.view", "reports.view", "invoices.view", "audit.view"],
   // Patient portal is a shell for now.
   patient: [],
-  editor: [...BLOG_EDITOR, "audit.view"],
-  reviewer: ["post.create", "post.edit_own", "post.submit", "post.review", "post.approve", "media.upload", "feedback.view"],
-  writer: BLOG_WRITER,
+  // Merged into Marketing: same powers.
+  editor: MARKETING,
+  reviewer: MARKETING,
+  writer: MARKETING,
 };
 
 export function can(role: Role | null | undefined, action: Action): boolean {

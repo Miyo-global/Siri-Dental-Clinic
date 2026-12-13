@@ -1,22 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { assertCan, can, canEditPost, ROLES, usesBlog, type Action } from "@/lib/permissions";
+import { ASSIGNABLE_ROLES, assertCan, can, canEditPost, ROLES, usesBlog, type Action } from "@/lib/permissions";
 
-describe("blog permissions (unchanged)", () => {
-  it("writer cannot publish", () => expect(can("writer", "post.publish")).toBe(false));
-  it("reviewer cannot delete", () => expect(can("reviewer", "post.delete")).toBe(false));
-  it("reviewer can approve", () => expect(can("reviewer", "post.approve")).toBe(true));
-  it("editor can publish but not manage users", () => {
-    expect(can("editor", "post.publish")).toBe(true);
-    expect(can("editor", "users.manage")).toBe(false);
+describe("blog permissions", () => {
+  it("old blog roles act exactly like Marketing", () => {
+    for (const r of ["writer", "reviewer", "editor"] as const) for (const a of ["post.publish", "post.delete", "post.approve", "crm.view", "leads.edit", "patients.view", "users.manage"] as Action[]) expect(can(r, a)).toBe(can("marketing", a));
   });
+  it("marketing runs the whole blog but not users or patients", () => {
+    for (const a of ["post.create", "post.review", "post.approve", "post.publish", "post.delete"] as Action[]) expect(can("marketing", a)).toBe(true);
+    expect(can("marketing", "users.manage")).toBe(false);
+    expect(can("marketing", "patients.view")).toBe(false);
+  });
+  it("old blog roles cannot be given to anyone", () => expect(ASSIGNABLE_ROLES).not.toContain("writer"));
   it("admin can do everything", () => expect(can("admin", "settings.manage")).toBe(true));
   it("no role means no access", () => expect(can(null, "post.create")).toBe(false));
-  it("writer edits only own posts", () => {
-    expect(canEditPost("writer", "u1", "u1")).toBe(true);
-    expect(canEditPost("writer", "u1", "u2")).toBe(false);
-    expect(canEditPost("editor", "u1", "u2")).toBe(true);
-  });
-  it("assertCan throws", () => expect(() => assertCan("writer", "post.publish")).toThrow(/Permission denied/));
+  it("marketing edits any post", () => expect(canEditPost("marketing", "u1", "u2")).toBe(true));
+  it("assertCan throws", () => expect(() => assertCan("receptionist", "post.publish")).toThrow(/Permission denied/));
 });
 
 describe("clinic CRM roles", () => {
@@ -49,12 +47,6 @@ describe("clinic CRM roles", () => {
   });
   it("owner and admin are equal", () => {
     for (const [a] of grid) expect(can("owner", a)).toBe(can("admin", a));
-  });
-  it("blog-only roles never see the CRM", () => {
-    for (const r of ["writer", "reviewer", "editor"] as const) {
-      expect(can(r, "crm.view")).toBe(false);
-      expect(can(r, "patients.view")).toBe(false);
-    }
   });
   it("blog menu only for roles that write", () => {
     expect(usesBlog("receptionist")).toBe(false);
