@@ -4,6 +4,7 @@ import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { requireStaff } from "@/lib/admin/guard";
+import { patientScope } from "@/lib/crm/scope";
 import { formatIst, istDayKey, istLocalToUtc } from "@/lib/admin/ist";
 import { addDays } from "@/lib/crm/appointments";
 import { rupees } from "@/lib/crm/format";
@@ -23,7 +24,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const p = schema.payments, i = schema.invoices;
   const rows = await db().select({ p, number: i.number, invoiceId: i.id, patient: schema.patients.name, by: schema.user.name }).from(p)
     .innerJoin(i, eq(i.id, p.invoiceId)).leftJoin(schema.patients, eq(schema.patients.id, i.patientId)).leftJoin(schema.user, eq(schema.user.id, p.recordedBy))
-    .where(and(gte(p.paidAt, istLocalToUtc(`${from}T00:00`)), lt(p.paidAt, istLocalToUtc(`${addDays(to, 1)}T00:00`)))).orderBy(desc(p.paidAt)).limit(2000);
+    .where(and(patientScope(s), gte(p.paidAt, istLocalToUtc(`${from}T00:00`)), lt(p.paidAt, istLocalToUtc(`${addDays(to, 1)}T00:00`)))).orderBy(desc(p.paidAt)).limit(2000);
   const signed = (r: (typeof rows)[number]) => (r.p.kind === "refund" ? -1 : 1) * r.p.amountPaise;
   const byMethod = new Map<string, number>();
   for (const r of rows) byMethod.set(r.p.method, (byMethod.get(r.p.method) ?? 0) + signed(r));
