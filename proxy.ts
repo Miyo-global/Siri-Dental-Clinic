@@ -3,6 +3,29 @@ import { isLiveInComingSoon, SITE_MODE } from "./lib/site";
 
 const NOINDEX = "noindex, nofollow";
 
+/**
+ * The CRM gets a strict, per-request nonce CSP: no inline script runs unless Next or our layout
+ * stamped it with the nonce. Styles stay 'unsafe-inline' (component libraries set inline styles).
+ * The public site keeps the static CSP from next.config.ts.
+ */
+function adminCsp(nonce: string) {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "img-src 'self' data: blob: https://pub-4e18e8c56be94477b7a62134d92afad8.r2.dev https://media.siridental.clinic",
+    "font-src 'self' https://fonts.gstatic.com",
+    "connect-src 'self' https://*.r2.cloudflarestorage.com",
+    "media-src 'self' blob:",
+    "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+    "upgrade-insecure-requests",
+  ].join("; ");
+}
+
 function isAdminHost(host: string) {
   return host.startsWith("adm.") || host.startsWith("adm-") || host.startsWith("crm.");
 }
@@ -33,6 +56,10 @@ export async function proxy(req: NextRequest) {
     let res: NextResponse;
     // The admin layout reads this to log page views for roles that must be audited.
     const fwd = new Headers(req.headers);
+    const nonce = btoa(crypto.randomUUID());
+    const csp = adminCsp(nonce);
+    fwd.set("x-nonce", nonce);
+    fwd.set("Content-Security-Policy", csp);
     fwd.set("x-adm-path", (pathname.startsWith("/admin") ? pathname : `/admin${pathname === "/" ? "" : pathname}`) + req.nextUrl.search);
     if (pathname === "/robots.txt" || pathname === "/manifest.webmanifest" || isApi || pathname.startsWith("/admin") || pathname.startsWith("/_next")) {
       res = NextResponse.next({ request: { headers: fwd } });
@@ -42,6 +69,7 @@ export async function proxy(req: NextRequest) {
       res = NextResponse.rewrite(url, { request: { headers: fwd } });
     }
     res.headers.set("X-Robots-Tag", NOINDEX);
+    res.headers.set("Content-Security-Policy", csp);
     return res;
   }
 

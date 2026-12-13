@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { Inter } from "next/font/google";
 import { Toaster } from "./_components/toast";
 import { Motion } from "./_components/Motion";
@@ -20,11 +20,12 @@ const THEME_BOOT = `(function(){try{var e=document.currentScript.parentElement;i
 
 export default async function AdminRootLayout({ children }: { children: React.ReactNode }) {
   const saved = (await cookies()).get("adm-theme")?.value;
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const theme = saved === "dark" || saved === "light" ? saved : undefined;
   return (
     // The boot script may add data-theme before React hydrates; that difference is expected.
     <div className={`adm ${crm.variable}`} data-theme={theme} suppressHydrationWarning>
-      {!theme && <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />}
+      {!theme && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />}
       <Motion>{children}</Motion>
       <Toaster />
     </div>

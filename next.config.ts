@@ -30,9 +30,14 @@ const config: NextConfig = {
   async headers() {
     return [
       {
+        // Public site only: CRM hosts get a per-request nonce CSP from proxy.ts.
+        source: "/:path*",
+        missing: [{ type: "host", value: "(adm|adm-[^.]+|crm)\\..+" }],
+        headers: [{ key: "Content-Security-Policy", value: csp }],
+      },
+      {
         source: "/:path*",
         headers: [
-          { key: "Content-Security-Policy", value: csp },
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
